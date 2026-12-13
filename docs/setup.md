@@ -1,6 +1,6 @@
 # セットアップ
 
-Terraform の状態ファイルを置く R2 のバケットを、開発環境と本番環境の分、2つ作る。次に、Terraform で D1 と AI Gateway を作り、D1 にマイグレーションを適用して、診断マスターを入れる。次に、デプロイ用の API トークンと Worker のシークレットを登録し、開発環境に最初にデプロイする。次に、デプロイ後のシナリオテストが使う変数を、GitHub の環境 dev に登録する。最後に、本番環境に最初にデプロイする。このほかに、本番環境の D1 を過去の時点に戻す手順を載せる。
+Terraform の状態ファイルを置く R2 のバケットを、開発環境と本番環境の分、2つ作る。次に、Terraform で D1 と AI Gateway を作り、D1 にマイグレーションを適用して、診断マスターを入れる。次に、デプロイ用の API トークンと Worker のシークレットを登録し、開発環境に最初にデプロイする。次に、デプロイ後のシナリオテストが使う変数を、GitHub の環境 dev に登録する。最後に、本番環境に最初にデプロイする。このほかに、AI Gateway のトークンを期限の前に発行し直す手順と、本番環境の D1 を過去の時点に戻す手順を載せる。
 
 ## 前提条件
 
@@ -425,6 +425,44 @@ Terraform の状態ファイルを置く R2 のバケットを、開発環境と
    - 想定結果: 「Created workflow_dispatch event for release.yml at main」と表示される
 5. GitHub のリポジトリで、「Actions」の「Release」の実行を開く。
    - 想定結果: 「Create version tag」と「Deploy to prod」のジョブが成功している
+
+## AI Gateway のトークンの発行し直し
+
+AI Gateway のトークンの有効期限は 90 日である。期限が切れると AI の呼び出しが失敗し、アラートを置かないため気づけない。そのため、「AI Gateway のトークンの作成」の節の手順 10 を行った日から 90 日が過ぎる前に、環境ごとに、トークンを作り直して Worker のシークレットを置き換える。
+
+以下は開発環境の場合。本番環境は `dev` を `prod` に読み替える。
+
+- 前提: 「デプロイ用の API トークンの作成と GitHub への登録」の節の手順 14 と 15 の環境変数を、同じターミナルで設定済みであること。本番環境では、本番環境のトークンで設定する
+
+1. Cloudflare のダッシュボードで、「User settings」の「API credentials」の「API tokens」を開く。
+   - 想定結果: 「API tokens」の画面が開く
+2. 「Create token」を押す。
+   - 想定結果: 「Create token」の画面が開く
+3. 「Token name」に `uchino-dx-ai-gateway-dev` を入力する。
+   - 想定結果: 「Token name」が `uchino-dx-ai-gateway-dev` になっている
+4. 「Policies」の「Start from scratch」を押す。
+   - 想定結果: 「Start with an Account policy」「Start with a Zone policy」「Start with a User policy」が表示される
+5. 「Start with an Account policy」を選ぶ。
+   - 想定結果: 「Edit Account policy」が表示される
+6. 「Search for permission groups...」に `AI Gateway` を入力する。
+   - 想定結果: 「AI & Machine Learning」の下に、「AI Gateway」の「Read」と「Run」と「Edit」が表示される
+7. 「AI Gateway」の「Run」にチェックを入れる。
+   - 想定結果: 「AI Gateway」の「Run」にチェックが入っている
+8. 「Token expiration」に「90 days」を選ぶ。
+   - 想定結果: 「90 days」が選ばれている
+9. 「Continue to summary」を押す。
+   - 想定結果: 「Permission policies」に「AI Gateway: Run」だけが表示される
+10. 「Create Token」を押す。
+    - 想定結果: 「uchino-dx-ai-gateway-dev API token was successfully created」と、新しい API トークンが表示される
+11. AI Gateway のトークンを登録するコマンドを実行する。
+
+    ```sh
+    npx --prefix backend wrangler secret put AI_GATEWAY_TOKEN --env dev --config backend/wrangler.jsonc
+    ```
+
+    - 想定結果: 「Enter a secret value:」と表示される
+12. 手順 10 の新しい API トークンを入力する。
+    - 想定結果: 「Success! Uploaded secret AI_GATEWAY_TOKEN」と表示される
 
 ## 本番環境の D1 の復元
 
