@@ -1,0 +1,57 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "uchino-dx",
+  "main": "src/main.ts",
+  "compatibility_date": "2026-08-01",
+  "assets": {
+    "directory": "../frontend/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "env": {
+    "dev": {
+      "observability": { "enabled": true },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "uchino-dx-dev",
+          "database_id": "989114a1-a706-404a-a6df-3fd72120c536",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "AI_USAGE_COUNTER", "class_name": "AiUsageCounterObject" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AiUsageCounterObject"] }],
+      "vars": {
+        "DAILY_AI_OPERATION_LIMIT_TOTAL": "80",
+        "DAILY_AI_OPERATION_LIMIT_PER_CLIENT": "20"
+      },
+      "secrets": {
+        "required": ["ANTHROPIC_API_KEY", "AI_GATEWAY_BASE_URL", "AI_GATEWAY_TOKEN", "IP_HASH_KEY"]
+      }
+    },
+    "prod": {
+      "observability": { "enabled": true },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "uchino-dx-prod",
+          "database_id": "86a9dd07-4edd-4911-8009-a1038cf5af59",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "AI_USAGE_COUNTER", "class_name": "AiUsageCounterObject" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AiUsageCounterObject"] }],
+      "vars": {
+        "DAILY_AI_OPERATION_LIMIT_TOTAL": "80",
+        "DAILY_AI_OPERATION_LIMIT_PER_CLIENT": "20"
+      },
+      "secrets": {
+        "required": ["ANTHROPIC_API_KEY", "AI_GATEWAY_BASE_URL", "AI_GATEWAY_TOKEN", "IP_HASH_KEY"]
+      }
+    }
+  }
+}
