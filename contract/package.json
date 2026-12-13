@@ -1,0 +1,11 @@
+{
+  "name": "@uchino-dx/api-contract",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "uchino-dx のバックエンドとフロントエンドの間の API 契約。パス・リクエストとレスポンスの型・エラーコード・入力の上限だけを持つ",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts"
+}
