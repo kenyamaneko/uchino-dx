@@ -13,7 +13,7 @@ import {
   START,
   SUBMIT,
 } from "../test/diagnosisOperations";
-import { buildDiagnoseResponseWithoutProposals } from "../test/fixtures";
+import { buildDiagnoseResponseWithoutProposals, diagnoseResponseFixture } from "../test/fixtures";
 import { defineLayoutCase } from "../test/layoutCase";
 import { findElementsOutsideViewportWidth, findOverlappingElements } from "../test/layoutChecks";
 import { CONTROL_SELECTOR, mockApi, seedRawSession } from "../test/layoutFixtures";
@@ -472,6 +472,25 @@ test.describe("[本体:画面構成:レイアウト]パソコンの幅での操�
         await page.getByRole("button", { name: /^加工方法を決定する、/ }).click();
         await expect(page.getByText(/質問を表示できませんでした/)).toBeVisible();
         return measureLayout(page);
+      }),
+  );
+
+  defineNoLayoutBreakCases(
+    {
+      given: `${WIDTH}で、AI が挙げた候補製品や活用案に、確認できなかったものがあるとき`,
+      when: SUBMIT_METAL_DIAGNOSIS,
+      subject: "診断結果",
+      outcome: "異常系",
+      viewpoints: ["外部依存の失敗"],
+    },
+    (page) =>
+      measureOnce("result-excluded-notice", async () => {
+        await submitMetalDiagnosis(page, {
+          diagnoseResponse: { ...diagnoseResponseFixture, hasExcludedCandidatesOrIdeas: true },
+        });
+        await expect(page.getByText(/確認できなかった一部/)).toBeVisible();
+        await expect(page.getByRole("img", { name: /^プロセス:/ }).locator("svg")).toBeVisible();
+        return measureLayout(page, RESULT_SELECTOR);
       }),
   );
 });

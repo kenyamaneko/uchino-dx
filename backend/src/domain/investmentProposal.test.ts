@@ -8,13 +8,14 @@ import {
   createProposalDraft,
   createProposalRequest,
   createTargetDraft,
+  INDIRECT_EVIDENCE_URL,
   INDIRECT_PRODUCT_ID,
   INDIRECT_TASK_ID,
   indirectTarget,
+  NON_PROPOSAL_TARGET_PROCESS_ID,
   OFFENSE_INVESTMENT_PROCESS_ID,
   OTHER_BUSINESS_PRODUCT_ID,
   offenseInvestmentTarget,
-  UNSELECTED_PROCESS_ID,
 } from "../test/proposalFixtures";
 import { createTestId } from "../test/testId";
 import { AiOutputInvalidError } from "./errors";
@@ -35,8 +36,8 @@ const assembleForProcessAndIndirectTask = (aiProposal: string) =>
   `固有プロセス『接客する』と間接業務『経費精算』と、${aiProposal}を指定して、提案を組み立てる`;
 const assembleForOffenseAndDefenseTargets = (aiProposal: string) =>
   `攻めの投資の対象の固有プロセス『接客する』と、守りの投資の対象の間接業務『経費精算』と、${aiProposal}を指定して、提案を組み立てる`;
-const assembleWithUnselectedProcess = (aiProposal: string) =>
-  `固有プロセス『接客する』、間接業務『経費精算』と、選ばなかった固有プロセス『仕入れる』と、${aiProposal}を指定して、提案を組み立てる`;
+const assembleWithNonProposalTargetProcess = (aiProposal: string) =>
+  `固有プロセス『接客する』、間接業務『経費精算』と、提案の対象でない固有プロセス『仕入れる』と、${aiProposal}を指定して、提案を組み立てる`;
 
 function findProposal(proposals: readonly Proposal[], name: string): Proposal | undefined {
   return proposals.find((proposal) => proposal.target.name === name);
@@ -187,7 +188,7 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
         {
           Given: registeredInMaster(BUSINESS_PRODUCT_REGISTRATION, INDIRECT_PRODUCT_REGISTRATION),
           When: [ASSEMBLE_OFFENSE_AND_DEFENSE_TARGETS],
-          Then: "除いた候補製品・活用案の記録は 0 件になる",
+          Then: "確認できなかった候補製品や活用案の記録は 0 件になる",
         },
       ],
     },
@@ -256,7 +257,7 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
       productFit: createProductFit(createTestId(999), BUSINESS_EVIDENCE_URL),
       candidateProductId: createTestId(999),
       discardedThen:
-        "除いた候補製品・活用案の記録の理由は、『候補にない製品IDの適合判定』『適合を確認できていない候補製品』の順に 2 件になる",
+        "確認できなかった候補製品や活用案の記録の理由は、『候補にない製品IDの適合判定』『適合を確認できていない候補製品』の順に 2 件になる",
       discardedReasons: ["候補にない製品IDの適合判定", "適合を確認できていない候補製品"],
     },
     {
@@ -266,7 +267,7 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
       productFit: createProductFit(BUSINESS_PRODUCT_ID, "https://example.com/not-in-master"),
       candidateProductId: BUSINESS_PRODUCT_ID,
       discardedThen:
-        "除いた候補製品・活用案の記録の理由は、『診断マスターの根拠URLに無い根拠の適合判定』『適合を確認できていない候補製品』の順に 2 件になる",
+        "確認できなかった候補製品や活用案の記録の理由は、『診断マスターの根拠URLに無い根拠の適合判定』『適合を確認できていない候補製品』の順に 2 件になる",
       discardedReasons: ["診断マスターの根拠URLに無い根拠の適合判定", "適合を確認できていない候補製品"],
     },
     {
@@ -276,7 +277,7 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
         fit: "does_not_fit",
       }),
       candidateProductId: OTHER_BUSINESS_PRODUCT_ID,
-      discardedThen: "除いた候補製品・活用案の記録の理由は、『適合を確認できていない候補製品』の 1 件になる",
+      discardedThen: "確認できなかった候補製品や活用案の記録の理由は、『適合を確認できていない候補製品』の 1 件になる",
       discardedReasons: ["適合を確認できていない候補製品"],
     },
   ] as const;
@@ -413,8 +414,8 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
         {
           Given: registeredInMaster(BUSINESS_PRODUCT_REGISTRATION),
           When: [
-            assembleWithUnselectedProcess(
-              `${PROPOSED_PRODUCT}製品『接客支援くん』を、選ばなかった固有プロセス『仕入れる』にも使う活用案『仕入にも使う』と、確認事項『連携を確認する』を添えた、AI の提案`,
+            assembleWithNonProposalTargetProcess(
+              `${PROPOSED_PRODUCT}製品『接客支援くん』を、提案の対象でない固有プロセス『仕入れる』にも使う活用案『仕入にも使う』と、確認事項『連携を確認する』を添えた、AI の提案`,
             ),
           ],
           Then: "活用案は、製品『接客支援くん』、固有プロセス『仕入れる』、内容『仕入にも使う』、確認事項『連携を確認する』の 1 件になる",
@@ -426,7 +427,7 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
         utilizationIdeas: [
           {
             productId: BUSINESS_PRODUCT_ID,
-            processId: UNSELECTED_PROCESS_ID,
+            processId: NON_PROPOSAL_TARGET_PROCESS_ID,
             idea: "仕入にも使う",
             confirmations: ["連携を確認する"],
           },
@@ -439,7 +440,7 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
         {
           productId: BUSINESS_PRODUCT_ID,
           productName: "接客支援くん",
-          processId: UNSELECTED_PROCESS_ID,
+          processId: NON_PROPOSAL_TARGET_PROCESS_ID,
           processName: "仕入れる",
           idea: "仕入にも使う",
           confirmations: ["連携を確認する"],
@@ -451,13 +452,16 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
   const unusableIdeaCases = [
     {
       given: registeredInMaster(BUSINESS_PRODUCT_REGISTRATION, OTHER_BUSINESS_PRODUCT_REGISTRATION),
-      proposal: `${PROPOSED_PRODUCT}提案していない製品『予約くん』を、選ばなかった固有プロセス『仕入れる』にも使う活用案を添えた、AI の提案`,
+      proposal: `${PROPOSED_PRODUCT}提案していない製品『予約くん』を、提案の対象でない固有プロセス『仕入れる』にも使う活用案を添えた、AI の提案`,
       idea: {
         productId: OTHER_BUSINESS_PRODUCT_ID,
-        processId: UNSELECTED_PROCESS_ID,
+        processId: NON_PROPOSAL_TARGET_PROCESS_ID,
         idea: "提案外の製品",
         confirmations: [],
       },
+      discardedThen:
+        "確認できなかった候補製品や活用案の記録の理由は、『提案の候補製品に載っていない製品の活用案』の 1 件になる",
+      discardedReason: "提案の候補製品に載っていない製品の活用案",
     },
     {
       given: registeredInMaster(BUSINESS_PRODUCT_REGISTRATION),
@@ -468,6 +472,9 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
         idea: "提案の対象にしたプロセス",
         confirmations: [],
       },
+      discardedThen:
+        "確認できなかった候補製品や活用案の記録の理由は、『選んだ形態に当てはまる提案の対象でない固有プロセスの一覧に載っていない固有プロセスの活用案』の 1 件になる",
+      discardedReason: "選んだ形態に当てはまる提案の対象でない固有プロセスの一覧に載っていない固有プロセスの活用案",
     },
   ] as const;
 
@@ -480,7 +487,7 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
         steps: [
           {
             Given: row.given,
-            When: [assembleWithUnselectedProcess(row.proposal)],
+            When: [assembleWithNonProposalTargetProcess(row.proposal)],
             Then: "活用案は 0 件になる",
           },
         ],
@@ -502,8 +509,8 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
         steps: [
           {
             Given: row.given,
-            When: [assembleWithUnselectedProcess(row.proposal)],
-            Then: "除いた候補製品・活用案の記録の理由は、『提案していない製品または未選択でないプロセスへの活用案』の 1 件になる",
+            When: [assembleWithNonProposalTargetProcess(row.proposal)],
+            Then: row.discardedThen,
           },
         ],
       },
@@ -512,12 +519,101 @@ describe("[本体:IT導入提案:診断の実行]提案の組み立て", () => {
 
         const { discarded } = assembleInvestmentProposals(createProposalRequest(), draft);
 
-        expect(discarded.map((record) => record.reason)).toEqual([
-          "提案していない製品または未選択でないプロセスへの活用案",
-        ]);
+        expect(discarded.map((record) => record.reason)).toEqual([row.discardedReason]);
       },
     );
   }
+
+  defineCase(
+    {
+      種別: "単体テスト",
+      正常異常: "正常系",
+      観点: ["同値分割"],
+      steps: [
+        {
+          Given:
+            "診断マスターに、製品『経費精算クラウド』が登録されていて、間接業務『経費精算』の候補製品が『経費精算クラウド』で、固有プロセス『仕入れる』が、選んだ形態に当てはまる提案の対象でない固有プロセスのとき",
+          When: [
+            "製品『経費精算クラウド』を、固有プロセス『仕入れる』にも使う活用案『仕入にも使う』と、確認事項『連携を確認する』を添えた、AI の提案を、提案に組み立てる",
+          ],
+          Then: "活用案は、製品『経費精算クラウド』、固有プロセス『仕入れる』、内容『仕入にも使う』、確認事項『連携を確認する』の 1 件になる",
+        },
+      ],
+    },
+    () => {
+      const request = createProposalRequest({ targets: [indirectTarget] });
+      const draft = createProposalDraft({
+        targetProposals: [
+          createTargetDraft(INDIRECT_TASK_ID, {
+            productFits: [createProductFit(INDIRECT_PRODUCT_ID, INDIRECT_EVIDENCE_URL)],
+            candidateProductIds: [INDIRECT_PRODUCT_ID],
+          }),
+        ],
+        utilizationIdeas: [
+          {
+            productId: INDIRECT_PRODUCT_ID,
+            processId: NON_PROPOSAL_TARGET_PROCESS_ID,
+            idea: "仕入にも使う",
+            confirmations: ["連携を確認する"],
+          },
+        ],
+      });
+
+      const { utilizationIdeas } = assembleInvestmentProposals(request, draft);
+
+      expect(utilizationIdeas).toEqual([
+        {
+          productId: INDIRECT_PRODUCT_ID,
+          productName: "経費精算クラウド",
+          processId: NON_PROPOSAL_TARGET_PROCESS_ID,
+          processName: "仕入れる",
+          idea: "仕入にも使う",
+          confirmations: ["連携を確認する"],
+        },
+      ]);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "単体テスト",
+      正常異常: "異常系",
+      観点: ["エッジケース"],
+      steps: [
+        {
+          Given:
+            "診断マスターに、製品『接客支援くん』と製品『予約くん』が登録されていて、固有プロセス『接客する』が提案の対象で、候補製品が『接客支援くん』のとき",
+          When: [
+            "どの提案の候補製品にも無い製品『予約くん』を、固有プロセス『接客する』にも使う活用案『仕入にも使う』と、確認事項『連携を確認する』を添えた、AI の提案を、提案に組み立てる",
+          ],
+          Then: "確認できなかった候補製品や活用案の記録の理由は、『提案の候補製品に載っていない製品の活用案』の 1 件になる",
+        },
+      ],
+    },
+    () => {
+      const request = createProposalRequest({ targets: [offenseInvestmentTarget] });
+      const draft = createProposalDraft({
+        targetProposals: [
+          createTargetDraft(OFFENSE_INVESTMENT_PROCESS_ID, {
+            productFits: [createProductFit(BUSINESS_PRODUCT_ID, BUSINESS_EVIDENCE_URL)],
+            candidateProductIds: [BUSINESS_PRODUCT_ID],
+          }),
+        ],
+        utilizationIdeas: [
+          {
+            productId: OTHER_BUSINESS_PRODUCT_ID,
+            processId: OFFENSE_INVESTMENT_PROCESS_ID,
+            idea: "仕入にも使う",
+            confirmations: ["連携を確認する"],
+          },
+        ],
+      });
+
+      const { discarded } = assembleInvestmentProposals(request, draft);
+
+      expect(discarded.map((record) => record.reason)).toEqual(["提案の候補製品に載っていない製品の活用案"]);
+    },
+  );
 
   const invalidDraftCases = [
     {

@@ -116,7 +116,7 @@ export type Proposal = {
   readonly productConfirmation: string;
 };
 
-/** 導入後に広げられる使い方。提案した製品を、選ばなかった固有プロセスに使う案。 */
+/** 導入後に広げられる使い方。提案した製品を、提案の対象でない固有プロセスに使う案。 */
 export type UtilizationIdea = {
   readonly productId: string;
   readonly productName: string;
@@ -147,7 +147,7 @@ export type NoProposalReason = (typeof NO_PROPOSAL_REASONS)[number];
  * proposals は表示順（攻めの投資が先で、コア度の高い順、同じコア度のときは AI がコア度の高い順に並べた順。守りの投資は、システム未導入分の専任換算人数の多い順）。
  * noProposalReasons は、proposals が空のときの理由の一覧で、当てはまる種別をすべて NO_PROPOSAL_REASONS の順に並べる。
  * proposals が1件でもあるときは空の配列。
- * hasExcludedCandidatesOrIdeas は、AI が挙げた候補製品または活用案のうち、診断マスターに照合できず除いたものがあるとき true。
+ * hasExcludedCandidatesOrIdeas は、AI が挙げた候補製品または活用案のうち、診断結果に載せる条件を満たさず除いたものがあるとき true。
  */
 export type DiagnoseResponse = {
   readonly valueCreationResults: readonly ValueCreationProcessResult[];

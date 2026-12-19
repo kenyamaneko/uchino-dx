@@ -13,7 +13,7 @@ import { createTestId } from "./testId";
 
 export const OFFENSE_INVESTMENT_PROCESS_ID = createTestId(101);
 export const INDIRECT_TASK_ID = createTestId(102);
-export const UNSELECTED_PROCESS_ID = createTestId(103);
+export const NON_PROPOSAL_TARGET_PROCESS_ID = createTestId(103);
 export const BUSINESS_PRODUCT_ID = createTestId(201);
 export const OTHER_BUSINESS_PRODUCT_ID = createTestId(202);
 export const INDIRECT_PRODUCT_ID = createTestId(203);
@@ -78,7 +78,7 @@ export function createProposalRequest(overrides: Partial<InvestmentProposalReque
     targets: [offenseInvestmentTarget, indirectTarget],
     businessProducts: [businessProduct, otherBusinessProduct],
     indirectProducts: [indirectProduct],
-    unselectedProcesses: [{ id: UNSELECTED_PROCESS_ID, name: "仕入れる" }],
+    nonProposalTargetProcesses: [{ id: NON_PROPOSAL_TARGET_PROCESS_ID, name: "仕入れる" }],
     ...overrides,
   };
 }

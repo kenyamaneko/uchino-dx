@@ -41,7 +41,7 @@ const SYSTEM_PROMPT = `あなたは、中小企業のIT投資診断で、IT導�
 ${INPUT_HANDLING_INSTRUCTION}
 ${PLAIN_LANGUAGE_INSTRUCTION}
 
-入力は、ビジネスの名前とビジネスモデル、お客様が自社を選ぶ理由（強み）、投資の対象の一覧、固有プロセスの製品候補、間接業務の読み取り結果、導入後の活用案を考える未選択のプロセスの一覧です。
+入力は、ビジネスの名前とビジネスモデル、お客様が自社を選ぶ理由（強み）、投資の対象の一覧、固有プロセスの製品候補、間接業務の読み取り結果、選んだ形態に当てはまる、提案の対象でない固有プロセスの一覧です。
 投資の対象は、投資区分が「攻めの投資」（顧客に選ばれる強みを支える価値創出の固有プロセスを強化する）か「守りの投資」（人手のかかる省力化の業務の負荷を減らす）です。種類は固有プロセスか間接業務です。
 間接業務の読み取り結果は、間接業務の問題の要約と、間接部門向けの製品の適合判定で、すでに確定している。
 
@@ -62,8 +62,8 @@ ${PRODUCT_FIT_INSTRUCTION}
    - 回答にない事実を書かない。製品を提案できないときは、その理由を reason に書く。
 
 最後に、導入後の活用案（utilizationIdeas）を出力してください。
-- 固有プロセスの対象に提案した製品の機能を、未選択のプロセスにも使えて、会社の強みや目標と結び付くときだけ、活用方法（idea）と事前に確認する点（confirmations）を書く。
-- productId は提案した製品のID、processId は未選択のプロセスのIDにする。結び付かないときは出さない。
+- 提案した製品（固有プロセスの対象と間接業務の対象のどちらの提案でもよい）の機能を、提案の対象でない固有プロセスにも使えて、会社の強みや目標と結び付くときだけ、活用方法（idea）と事前に確認する点（confirmations）を書く。
+- productId は提案した製品のID、processId は提案の対象でない固有プロセスのIDにする。結び付かないときは出さない。
 
 出力のIDは、入力のIDをそのまま使う。入力のすべての対象について、targetProposals を1つずつ出す。`;
 
@@ -94,7 +94,10 @@ export class ClaudeInvestmentProposer implements InvestmentProposer {
           問題の要約: analysis.problemSummary,
           製品の適合判定: analysis.productFits,
         })),
-        未選択のプロセス: request.unselectedProcesses.map((process) => ({ ID: process.id, 名称: process.name })),
+        提案の対象でない固有プロセス: request.nonProposalTargetProcesses.map((process) => ({
+          ID: process.id,
+          名称: process.name,
+        })),
       }),
       schema: proposalSchema,
       maxTokens: MAX_OUTPUT_TOKENS,

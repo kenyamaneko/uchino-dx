@@ -15,7 +15,7 @@ import {
   assembleInvestmentProposals,
   type InvestmentProposalDraft,
   type InvestmentProposalRequest,
-  type UnselectedProcess,
+  type NonProposalTargetProcess,
 } from "../domain/investmentProposal";
 import {
   type AnsweredProcess,
@@ -205,11 +205,8 @@ export function createDiagnose(dependencies: DiagnoseDependencies): Diagnose {
     const targets = selectProposalTargets(targetInput);
     const targetIds = new Set(targets.map((target) => target.id));
 
-    const answeredProcessIds = new Set(
-      [...valueCreationAnswers, ...laborSavingAnswers].map(({ process }) => process.id),
-    );
-    const unselectedProcesses: UnselectedProcess[] = candidateProcesses
-      .filter((process) => !answeredProcessIds.has(process.id))
+    const nonProposalTargetProcesses: NonProposalTargetProcess[] = candidateProcesses
+      .filter((process) => !targetIds.has(process.id))
       .map((process) => ({ id: process.id, name: process.name }));
     const [businessProducts, indirectProducts] = await Promise.all([
       targets.some((target) => target.type === "process")
@@ -226,14 +223,14 @@ export function createDiagnose(dependencies: DiagnoseDependencies): Diagnose {
       targets,
       businessProducts,
       indirectProducts,
-      unselectedProcesses,
+      nonProposalTargetProcesses,
     };
     const assembled =
       targets.length === 0
         ? { proposals: [], utilizationIdeas: [], discarded: [] }
         : assembleInvestmentProposals(proposalRequest, await proposeInvestmentDraft(proposalRequest));
     for (const discarded of assembled.discarded) {
-      logWarn("診断マスターに照合できず、AI が挙げた候補製品または活用案を除いた", {
+      logWarn("AI が挙げた候補製品または活用案が条件を満たさないため、診断結果から除いた", {
         ...discarded,
         businessId: business.id,
       });

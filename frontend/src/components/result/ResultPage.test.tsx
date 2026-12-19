@@ -3,9 +3,14 @@ import { describe, expect, vi } from "vitest";
 import { defineCase } from "../../test/defineCase";
 import { INDIRECT_TASK_NAMES, OPEN_RESULT, OPEN_RESULT_WITHOUT_INDIRECT_TASKS } from "../../test/diagnosisOperations";
 import { createFakePrinter } from "../../test/fakePrinter";
-import { buildDiagnoseResponseWithoutProposals, diagnoseResponseWithoutIndirectTaskFixture } from "../../test/fixtures";
+import {
+  buildDiagnoseResponseWithoutProposals,
+  diagnoseResponseFixture,
+  diagnoseResponseWithoutIndirectTaskFixture,
+} from "../../test/fixtures";
 import { submitMetalDiagnosis } from "../../test/inputOperations";
 import { failProcessLinksReading, respondToDiagnosesWith } from "../../test/mockServer";
+import { START_NEW_DIAGNOSIS } from "../../test/privacyPolicyOperations";
 import { renderApp } from "../../test/renderApp";
 
 const PRINT = "診断結果画面で、『PDF出力』を押す";
@@ -1159,6 +1164,109 @@ describe("[本体:IT導入提案:診断結果レポート]PDF出力", () => {
       expect(printer.printedHeadings).toEqual([
         expect.arrayContaining(["攻めの投資", "守りの投資", "貴社のプロセス", "間接部門"]),
       ]);
+    },
+  );
+});
+
+describe("[本体:IT導入提案:診断結果レポート]確認できなかった候補製品や活用案の案内", () => {
+  const EXCLUDED_NOTICE_PATTERN = /確認できなかった一部/;
+  const GIVEN_HAS_EXCLUDED = "AI が挙げた候補製品や活用案に、確認できなかったものがあるとき";
+  const GIVEN_NO_EXCLUDED = "AI が挙げた候補製品や活用案に、確認できなかったものが無いとき";
+
+  function findFirstPage(): HTMLElement {
+    return screen.getByRole("region", { name: "攻めの投資、守りの投資" });
+  }
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗"],
+      steps: [
+        {
+          Given: GIVEN_HAS_EXCLUDED,
+          When: OPEN_RESULT,
+          Then: "診断結果の1ページ目に、『確認できなかった一部』を含む案内が表示される",
+        },
+      ],
+    },
+    async () => {
+      respondToDiagnosesWith({ ...diagnoseResponseFixture, hasExcludedCandidatesOrIdeas: true });
+      await openResult();
+      expect(within(findFirstPage()).getByText(EXCLUDED_NOTICE_PATTERN)).toBeTruthy();
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗"],
+      steps: [
+        {
+          Given: GIVEN_HAS_EXCLUDED,
+          When: OPEN_RESULT,
+          Then: "診断結果の1ページ目の『確認できなかった一部』を含む案内が、スクリーンリーダーへの状況の通知として表示される",
+        },
+      ],
+    },
+    async () => {
+      respondToDiagnosesWith({ ...diagnoseResponseFixture, hasExcludedCandidatesOrIdeas: true });
+      await openResult();
+      const notices = within(findFirstPage())
+        .getAllByRole("status")
+        .map((notice) => notice.textContent);
+      expect(notices).toContainEqual(expect.stringMatching(EXCLUDED_NOTICE_PATTERN));
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "正常系",
+      steps: [
+        {
+          Given: GIVEN_NO_EXCLUDED,
+          When: OPEN_RESULT,
+          Then: "診断結果の1ページ目に、『確認できなかった一部』を含む案内が表示されない",
+        },
+      ],
+    },
+    async () => {
+      respondToDiagnosesWith({ ...diagnoseResponseFixture, hasExcludedCandidatesOrIdeas: false });
+      await openResult();
+      expect(within(findFirstPage()).queryByText(EXCLUDED_NOTICE_PATTERN)).toBeNull();
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗", "回復確認"],
+      steps: [
+        {
+          Given: GIVEN_HAS_EXCLUDED,
+          When: OPEN_RESULT,
+          Then: "診断結果の1ページ目に、『確認できなかった一部』を含む案内が表示される",
+        },
+        {
+          Given: GIVEN_NO_EXCLUDED,
+          When: [START_NEW_DIAGNOSIS, ...OPEN_RESULT],
+          Then: "診断結果の1ページ目に、『確認できなかった一部』を含む案内が表示されない",
+        },
+      ],
+    },
+    async () => {
+      respondToDiagnosesWith({ ...diagnoseResponseFixture, hasExcludedCandidatesOrIdeas: true });
+      const user = await openResult();
+      expect(within(findFirstPage()).getByText(EXCLUDED_NOTICE_PATTERN)).toBeTruthy();
+
+      respondToDiagnosesWith({ ...diagnoseResponseFixture, hasExcludedCandidatesOrIdeas: false });
+      await user.click(screen.getByRole("button", { name: "新しい診断を始める" }));
+      await submitMetalDiagnosis(user, INDIRECT_TASK_NAMES);
+      await screen.findByRole("heading", { name: "貴社のプロセス" });
+      expect(within(findFirstPage()).queryByText(EXCLUDED_NOTICE_PATTERN)).toBeNull();
     },
   );
 });

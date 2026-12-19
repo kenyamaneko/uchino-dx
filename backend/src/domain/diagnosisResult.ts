@@ -40,6 +40,6 @@ export type DiagnosisResult = {
   /** 提案が1件もないときの理由。提案が1件でもあるときは空。 */
   readonly noProposalReasons: readonly NoProposalReason[];
   readonly utilizationIdeas: readonly UtilizationIdea[];
-  /** AI が挙げた候補製品または活用案のうち、診断マスターに照合できず除いたものがあるとき true。 */
+  /** AI が挙げた候補製品または活用案のうち、診断結果に載せる条件を満たさず除いたものがあるとき true。 */
   readonly hasExcludedCandidatesOrIdeas: boolean;
 };

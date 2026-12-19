@@ -49,8 +49,8 @@ export type ProposalTarget =
   | DefenseInvestmentProcessTarget
   | DefenseInvestmentIndirectTaskTarget;
 
-/** 導入後の活用案を考える、選ばなかった固有プロセス。 */
-export type UnselectedProcess = {
+/** 選んだ形態に当てはまる固有プロセスのうち、提案の対象にならなかったもの。 */
+export type NonProposalTargetProcess = {
   readonly id: string;
   readonly name: string;
 };
@@ -63,7 +63,7 @@ export type InvestmentProposalRequest = {
   readonly targets: readonly ProposalTarget[];
   readonly businessProducts: readonly BusinessProduct[];
   readonly indirectProducts: readonly IndirectProduct[];
-  readonly unselectedProcesses: readonly UnselectedProcess[];
+  readonly nonProposalTargetProcesses: readonly NonProposalTargetProcess[];
 };
 
 /** 製品の適合。 */
@@ -157,7 +157,7 @@ export type UtilizationIdea = {
   readonly confirmations: readonly string[];
 };
 
-/** 診断マスターに照合できず除いた、AI が挙げた候補製品または活用案。運用で原因を追えるように、理由を持つ。 */
+/** 診断結果に載せる条件を満たさず除いた、AI が挙げた候補製品または活用案。運用で原因を追えるように、理由を持つ。 */
 export type ExcludedCandidateOrIdea = {
   readonly reason: string;
   readonly detail: string;
@@ -280,25 +280,32 @@ function resolveCandidateProducts(
 
 function resolveUtilizationIdeas(
   drafts: readonly UtilizationIdeaDraft[],
-  proposedBusinessProducts: ReadonlyMap<string, ProductCatalogEntry>,
-  unselectedProcesses: readonly UnselectedProcess[],
+  proposedProductNames: ReadonlyMap<string, string>,
+  nonProposalTargetProcesses: readonly NonProposalTargetProcess[],
 ): { readonly ideas: UtilizationIdea[]; readonly discarded: ExcludedCandidateOrIdea[] } {
   const discarded: ExcludedCandidateOrIdea[] = [];
-  const processNames = new Map(unselectedProcesses.map((process) => [process.id, process.name]));
+  const processNames = new Map(nonProposalTargetProcesses.map((process) => [process.id, process.name]));
   const ideas: UtilizationIdea[] = [];
   for (const draft of drafts) {
-    const product = proposedBusinessProducts.get(draft.productId);
-    const processName = processNames.get(draft.processId);
-    if (product === undefined || processName === undefined) {
+    const productName = proposedProductNames.get(draft.productId);
+    if (productName === undefined) {
       discarded.push({
-        reason: "提案していない製品または未選択でないプロセスへの活用案",
+        reason: "提案の候補製品に載っていない製品の活用案",
+        detail: `${draft.productId} ${draft.processId}`,
+      });
+      continue;
+    }
+    const processName = processNames.get(draft.processId);
+    if (processName === undefined) {
+      discarded.push({
+        reason: "選んだ形態に当てはまる提案の対象でない固有プロセスの一覧に載っていない固有プロセスの活用案",
         detail: `${draft.productId} ${draft.processId}`,
       });
       continue;
     }
     ideas.push({
       productId: draft.productId,
-      productName: product.name,
+      productName,
       processId: draft.processId,
       processName,
       idea: draft.idea,
@@ -311,7 +318,8 @@ function resolveUtilizationIdeas(
 /**
  * AI の出力を、診断マスターと照合して提案に組み立てる。
  * 対象の提案が過不足なくあり、本文が空でないことを確かめる。合わないときは AiOutputInvalidError になる。
- * 候補製品と活用案は、診断マスターに照合できたものだけを残し、残さなかった出力は discarded に載せる。
+ * 候補製品と活用案は、診断結果に載せる条件を満たすものだけを残し、残さなかった出力は discarded に載せる。
+ * 活用案の製品は、固有プロセスと間接業務のどちらの提案でも、提案の候補製品に限る。活用案の業務は、提案の対象でない固有プロセスに限る。
  * 提案は対象の順に並ぶ。
  */
 export function assembleInvestmentProposals(
@@ -322,7 +330,7 @@ export function assembleInvestmentProposals(
   const businessCatalog = buildBusinessCatalog(request.businessProducts);
   const indirectCatalog = buildIndirectCatalog(request.indirectProducts);
   const discarded: ExcludedCandidateOrIdea[] = [];
-  const proposedBusinessProducts = new Map<string, ProductCatalogEntry>();
+  const proposedProductNames = new Map<string, string>();
   const proposals: Proposal[] = [];
   for (const target of request.targets) {
     const targetDraft = draftsByTargetId.get(target.id);
@@ -333,12 +341,7 @@ export function assembleInvestmentProposals(
       catalog,
     );
     discarded.push(...discardedCandidates);
-    if (target.type === "process") {
-      for (const candidate of candidateProducts) {
-        const entry = businessCatalog.get(candidate.productId);
-        if (entry !== undefined) proposedBusinessProducts.set(candidate.productId, entry);
-      }
-    }
+    for (const candidate of candidateProducts) proposedProductNames.set(candidate.productId, candidate.name);
     proposals.push({
       kind: target.kind,
       target: { type: target.type, id: target.id, name: target.name },
@@ -354,8 +357,8 @@ export function assembleInvestmentProposals(
   }
   const { ideas: utilizationIdeas, discarded: discardedIdeas } = resolveUtilizationIdeas(
     draft.utilizationIdeas,
-    proposedBusinessProducts,
-    request.unselectedProcesses,
+    proposedProductNames,
+    request.nonProposalTargetProcesses,
   );
   return { proposals, utilizationIdeas, discarded: [...discarded, ...discardedIdeas] };
 }

@@ -14,6 +14,7 @@ import {
 } from "../test/diagnosisHarness";
 import { FixedClock } from "../test/fakeAi";
 import { FakeIndirectTaskReader } from "../test/fakeReaders";
+import { BUSINESS_PRODUCT_ID, createProposalText } from "../test/proposalFixtures";
 import { createGetBusinessChoices } from "../usecase/getBusinessChoices";
 import { createGetDiagnosisInput } from "../usecase/getDiagnosisInput";
 import { createListIndirectTasks } from "../usecase/listIndirectTasks";
@@ -32,6 +33,7 @@ const INTERNAL_ERROR_MESSAGE = "処理に失敗しました。時間をおいて
 const CLIENT_LIMIT_MESSAGE = "この環境からの本日の利用回数が上限に達しました。明日以降にお試しください";
 const GLOBAL_LIMIT_MESSAGE = "本日の診断の受付は上限に達しました。明日以降にお試しください";
 const DAILY_LIMIT_STATUS_ERROR_MESSAGE = "診断に必要な情報を取得できませんでした。時間をおいて再度お試しください";
+const EXCLUDED_CANDIDATES_LOG_MESSAGE = "AI が挙げた候補製品または活用案が条件を満たさないため、診断結果から除いた";
 const MISSING_QUESTION_PAIRS_LOG_MESSAGE = "AI が質問を作れなかった固有プロセスと強みの組がある";
 
 const QUESTION = "接客のプロセスで、どんな工夫をしていますか";
@@ -1536,6 +1538,148 @@ describe("[本体:IT導入提案:診断の実行]診断結果の算出", () => {
       expect(await recoveredResponse.json()).toMatchObject({
         indirectTaskResults: [{ indirectTaskId: MASTER_IDS.expenseTask, fullTimeEquivalent: 2 }],
       });
+    },
+  );
+});
+
+const AI_PICKS_PRODUCT_IN_NO_PROPOSAL_FOR_PACKING =
+  "AI が、どの提案の候補製品にも無い製品『接客支援くん』を、固有プロセス『梱包する』にも使う活用案として挙げるとき";
+const AI_PICKS_NO_CANDIDATE_OR_IDEA = "AI が、候補製品も活用案も挙げないとき";
+const EXCLUDED_CANDIDATES_RESULT = "診断の応答の『確認できなかった候補製品や活用案の有無』";
+
+function stubIdeaOfProductInNoProposal() {
+  harness.investmentProposer.draft = {
+    targetProposals: [createProposalText(MASTER_IDS.serviceProcess), createProposalText(MASTER_IDS.expenseTask)],
+    utilizationIdeas: [
+      {
+        productId: BUSINESS_PRODUCT_ID,
+        processId: MASTER_IDS.packingProcess,
+        idea: "接客履歴を活かして使う",
+        confirmations: [],
+      },
+    ],
+  };
+}
+
+describe("[本体:IT導入提案:診断の実行]確認できなかった候補製品や活用案を伝える応答", () => {
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗"],
+      steps: [
+        {
+          Given: AI_PICKS_PRODUCT_IN_NO_PROPOSAL_FOR_PACKING,
+          When: [FIRST_DIAGNOSIS_WHEN],
+          Then: `${EXCLUDED_CANDIDATES_RESULT}は、『あり』になる`,
+        },
+      ],
+    },
+    async () => {
+      stubIdeaOfProductInNoProposal();
+
+      const { body } = await postFirstDiagnosis();
+
+      expect(body.hasExcludedCandidatesOrIdeas).toBe(true);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "正常系",
+      steps: [
+        {
+          Given: AI_PICKS_NO_CANDIDATE_OR_IDEA,
+          When: [FIRST_DIAGNOSIS_WHEN],
+          Then: `${EXCLUDED_CANDIDATES_RESULT}は、『なし』になる`,
+        },
+      ],
+    },
+    async () => {
+      const { body } = await postFirstDiagnosis();
+
+      expect(body.hasExcludedCandidatesOrIdeas).toBe(false);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗", "回復確認"],
+      steps: [
+        {
+          Given: AI_PICKS_PRODUCT_IN_NO_PROPOSAL_FOR_PACKING,
+          When: [FIRST_DIAGNOSIS_WHEN],
+          Then: `${EXCLUDED_CANDIDATES_RESULT}は、『あり』になる`,
+        },
+        {
+          Given: AI_PICKS_NO_CANDIDATE_OR_IDEA,
+          When: [FIRST_DIAGNOSIS_WHEN],
+          Then: `${EXCLUDED_CANDIDATES_RESULT}は、『なし』になる`,
+        },
+      ],
+    },
+    async () => {
+      stubIdeaOfProductInNoProposal();
+      const excluded = await postFirstDiagnosis();
+      expect(excluded.body.hasExcludedCandidatesOrIdeas).toBe(true);
+
+      harness.investmentProposer.draft = undefined;
+      const recovered = await postFirstDiagnosis();
+
+      expect(recovered.body.hasExcludedCandidatesOrIdeas).toBe(false);
+    },
+  );
+});
+
+describe("[本体:IT導入提案:診断の実行]確認できなかった候補製品や活用案の警告ログ", () => {
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗"],
+      steps: [
+        {
+          Given: AI_PICKS_PRODUCT_IN_NO_PROPOSAL_FOR_PACKING,
+          When: [FIRST_DIAGNOSIS_WHEN],
+          Then: "警告ログの内容は、メッセージ『AI が挙げた候補製品または活用案が条件を満たさないため、診断結果から除いた』、理由『提案の候補製品に載っていない製品の活用案』、確認できなかった活用案の製品『接客支援くん』と固有プロセス『梱包する』の ID、ビジネス『小売店』の ID だけになる",
+        },
+      ],
+    },
+    async () => {
+      stubIdeaOfProductInNoProposal();
+
+      await postFirstDiagnosis();
+
+      expect(readWarnLogs(EXCLUDED_CANDIDATES_LOG_MESSAGE)).toEqual([
+        {
+          message: EXCLUDED_CANDIDATES_LOG_MESSAGE,
+          reason: "提案の候補製品に載っていない製品の活用案",
+          detail: `${BUSINESS_PRODUCT_ID} ${MASTER_IDS.packingProcess}`,
+          businessId: MASTER_IDS.business,
+        },
+      ]);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "正常系",
+      steps: [
+        {
+          Given: AI_PICKS_NO_CANDIDATE_OR_IDEA,
+          When: [FIRST_DIAGNOSIS_WHEN],
+          Then: "警告ログ『AI が挙げた候補製品または活用案が条件を満たさないため、診断結果から除いた』は出力されない",
+        },
+      ],
+    },
+    async () => {
+      await postFirstDiagnosis();
+
+      expect(readWarnLogs(EXCLUDED_CANDIDATES_LOG_MESSAGE)).toEqual([]);
     },
   );
 });

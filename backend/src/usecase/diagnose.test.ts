@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import {
   AiOutputInvalidError,
   AiUnavailableError,
@@ -16,6 +16,8 @@ import {
   MASTER_IDS,
 } from "../test/diagnosisHarness";
 import {
+  BUSINESS_EVIDENCE_URL,
+  BUSINESS_PRODUCT_ID,
   createProductFit,
   createProposalText,
   INDIRECT_EVIDENCE_URL,
@@ -325,6 +327,180 @@ describe("[本体:IT導入提案:診断の実行]コア度の採点のリクエ�
       );
 
       expect(result.valueCreationResults[0]?.coreness).toBe(0);
+    },
+  );
+});
+
+const BUSINESS_PRODUCT_IS_CANDIDATE = "『接客支援くん』が『接客する』の候補製品で";
+const describeBusinessProductIdea = (processName: string) =>
+  `AI が『接客支援くん』を固有プロセス『${processName}』にも使う活用案として挙げるとき`;
+const describeServiceProcessDiagnosis = (forms: string) =>
+  `ビジネス『小売店』、形態${forms}、強み『対応が早い』、価値創出の固有プロセス『接客する』の回答『毎朝確認する』を指定して、診断を送信する`;
+
+function stubBusinessProductIdea(ideaProcessId: string) {
+  harness.corenessScorer.scores = [{ processId: MASTER_IDS.serviceProcess, coreness: 3 }];
+  harness.investmentProposer.draft = {
+    targetProposals: [
+      createProposalText(MASTER_IDS.serviceProcess, {
+        productFits: [createProductFit(BUSINESS_PRODUCT_ID, BUSINESS_EVIDENCE_URL)],
+        candidateProductIds: [BUSINESS_PRODUCT_ID],
+      }),
+    ],
+    utilizationIdeas: [
+      { productId: BUSINESS_PRODUCT_ID, processId: ideaProcessId, idea: "接客履歴を活かして使う", confirmations: [] },
+    ],
+  };
+}
+
+describe("[本体:IT導入提案:診断の実行]選んだ形態に当てはまる提案の対象でない固有プロセスへの活用案", () => {
+  let warnLog: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    warnLog = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    warnLog.mockRestore();
+  });
+
+  defineCase(
+    {
+      種別: "単体テスト",
+      正常異常: "正常系",
+      観点: ["同値分割"],
+      steps: [
+        {
+          Given: `${BUSINESS_PRODUCT_IS_CANDIDATE}、${describeBusinessProductIdea("梱包する")}`,
+          When: [describeServiceProcessDiagnosis("『店舗』")],
+          Then: "診断結果の活用案は、製品『接客支援くん』、固有プロセス『梱包する』の 1 件になる",
+        },
+      ],
+    },
+    async () => {
+      stubBusinessProductIdea(MASTER_IDS.packingProcess);
+
+      const result = await harness.diagnose(
+        createDiagnosisAnswers({
+          valueCreationProcesses: [createValueCreationAnswer(MASTER_IDS.serviceProcess)],
+        }),
+        CLIENT,
+      );
+
+      expect(result.utilizationIdeas.map(({ productName, processName }) => ({ productName, processName }))).toEqual([
+        { productName: "接客支援くん", processName: "梱包する" },
+      ]);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "単体テスト",
+      正常異常: "正常系",
+      観点: ["同値分割"],
+      steps: [
+        {
+          Given: `固有プロセス『梱包する』のコア度が 1 点で、${BUSINESS_PRODUCT_IS_CANDIDATE}、${describeBusinessProductIdea("梱包する")}`,
+          When: [
+            "ビジネス『小売店』、形態『店舗』、強み『対応が早い』、価値創出の固有プロセス『接客する』の回答『毎朝確認する』、価値創出の固有プロセス『梱包する』の回答『毎日梱包する』を指定して、診断を送信する",
+          ],
+          Then: "診断結果の活用案は、製品『接客支援くん』、固有プロセス『梱包する』の 1 件になる",
+        },
+      ],
+    },
+    async () => {
+      stubBusinessProductIdea(MASTER_IDS.packingProcess);
+      harness.corenessScorer.scores = [
+        { processId: MASTER_IDS.serviceProcess, coreness: 3 },
+        { processId: MASTER_IDS.packingProcess, coreness: 1 },
+      ];
+      const packingAnswer = createValueCreationAnswer(MASTER_IDS.packingProcess);
+
+      const result = await harness.diagnose(
+        createDiagnosisAnswers({
+          valueCreationProcesses: [
+            createValueCreationAnswer(MASTER_IDS.serviceProcess),
+            {
+              ...packingAnswer,
+              answers: [{ strength: "対応が早い", question: "質問", answer: { kind: "text", text: "毎日梱包する" } }],
+            },
+          ],
+        }),
+        CLIENT,
+      );
+
+      expect(result.utilizationIdeas.map(({ productName, processName }) => ({ productName, processName }))).toEqual([
+        { productName: "接客支援くん", processName: "梱包する" },
+      ]);
+    },
+  );
+
+  const excludedIdeaCases = [
+    {
+      given: `${BUSINESS_PRODUCT_IS_CANDIDATE}、${describeBusinessProductIdea("接客する")}`,
+      ideaProcessId: MASTER_IDS.serviceProcess,
+    },
+    {
+      given: `${BUSINESS_PRODUCT_IS_CANDIDATE}、${describeBusinessProductIdea("ECサイトを更新する")}`,
+      ideaProcessId: MASTER_IDS.ecOnlyProcess,
+    },
+  ];
+
+  for (const row of excludedIdeaCases) {
+    defineCase(
+      {
+        種別: "単体テスト",
+        正常異常: "異常系",
+        観点: ["同値分割"],
+        steps: [
+          {
+            Given: row.given,
+            When: [describeServiceProcessDiagnosis("『店舗』")],
+            Then: "診断結果の活用案は 0 件になる",
+          },
+        ],
+      },
+      async () => {
+        stubBusinessProductIdea(row.ideaProcessId);
+
+        const result = await harness.diagnose(
+          createDiagnosisAnswers({
+            valueCreationProcesses: [createValueCreationAnswer(MASTER_IDS.serviceProcess)],
+          }),
+          CLIENT,
+        );
+
+        expect(result.utilizationIdeas).toEqual([]);
+      },
+    );
+  }
+
+  defineCase(
+    {
+      種別: "単体テスト",
+      正常異常: "正常系",
+      観点: ["同値分割"],
+      steps: [
+        {
+          Given: `${BUSINESS_PRODUCT_IS_CANDIDATE}、${describeBusinessProductIdea("ECサイトを更新する")}`,
+          When: [describeServiceProcessDiagnosis("『店舗』『独自EC』")],
+          Then: "診断結果の活用案は、製品『接客支援くん』、固有プロセス『ECサイトを更新する』の 1 件になる",
+        },
+      ],
+    },
+    async () => {
+      stubBusinessProductIdea(MASTER_IDS.ecOnlyProcess);
+
+      const result = await harness.diagnose(
+        createDiagnosisAnswers({
+          selectedFormIds: [MASTER_IDS.storeForm, MASTER_IDS.ecForm],
+          valueCreationProcesses: [createValueCreationAnswer(MASTER_IDS.serviceProcess)],
+        }),
+        CLIENT,
+      );
+
+      expect(result.utilizationIdeas.map(({ productName, processName }) => ({ productName, processName }))).toEqual([
+        { productName: "接客支援くん", processName: "ECサイトを更新する" },
+      ]);
     },
   );
 });
