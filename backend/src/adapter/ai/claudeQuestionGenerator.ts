@@ -22,12 +22,12 @@ const SYSTEM_PROMPT = `あなたは、中小企業の経営者に業務の聞き
 ${INPUT_HANDLING_INSTRUCTION}
 ${PLAIN_LANGUAGE_INSTRUCTION}
 
-入力は、ビジネスとビジネスモデルの名前、お客様が自社を選ぶ理由（強み）の一覧、診断対象の価値創出のプロセスの一覧です。
-各プロセスと各強みの組について、質問と回答例を1つずつ作ってください。組の数は、プロセスの数×強みの数です。すべての組について、ちょうど1つずつ作ります。
+入力は、ビジネスとビジネスモデルの名前、お客様が自社を選ぶ理由（強み）の一覧、診断対象の価値創出の固有プロセスの一覧です。
+各固有プロセスと各強みの組について、質問と回答例を1つずつ作ってください。組の数は、固有プロセスの数×強みの数です。すべての組について、ちょうど1つずつ作ります。
 
 質問の書き方:
-- 「{プロセス名}のプロセスで、」から書き始める。
-- そのプロセスと強みとの関係と、具体的な工夫を聞く。
+- 「{固有プロセス名}のプロセスで、」から書き始める。
+- その固有プロセスと強みとの関係と、具体的な工夫を聞く。
 - 強みと関連があると決めつけない。関連がなければ「わからない・特になし」と答えられる聞き方にする。
 - 経営者が答えやすい、短い平易な文にする。
 
@@ -35,10 +35,10 @@ ${PLAIN_LANGUAGE_INSTRUCTION}
 - そのビジネスで実際にありそうな具体的な工夫を1つ、${FREE_TEXT_MAX_LENGTH}文字以内で書く。
 
 出力の書き方:
-- processId は、入力のプロセスIDをそのまま使う。
+- processId は、入力の固有プロセスのIDをそのまま使う。
 - strengthNumber は、入力の強みの番号（1から）を使う。`;
 
-/** Claude Haiku 4.5 で、価値創出のプロセスと強みの組ごとの質問と回答例を生成する。 */
+/** Claude Haiku 4.5 で、価値創出の固有プロセスと強みの組ごとの質問と回答例を生成する。 */
 export class ClaudeQuestionGenerator implements QuestionGenerator {
   constructor(private readonly client: ClaudeClient) {}
 
@@ -50,7 +50,7 @@ export class ClaudeQuestionGenerator implements QuestionGenerator {
         ビジネス: request.businessName,
         ビジネスモデル: request.businessModelName,
         強み: request.strengths.map((strength, index) => ({ 番号: index + 1, 内容: strength })),
-        プロセス: request.processes.map((process) => ({ ID: process.id, 名称: process.name })),
+        固有プロセス: request.processes.map((process) => ({ ID: process.id, 名称: process.name })),
       }),
       schema: questionsSchema,
       maxTokens: MAX_OUTPUT_TOKENS,

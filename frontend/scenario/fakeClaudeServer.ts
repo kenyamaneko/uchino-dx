@@ -69,7 +69,7 @@ function buildOutput(kind: PromptKind, input: UserInput, coreness: number): unkn
     case "questions": {
       const strengths = listEntries(input, "強み");
       return {
-        questions: listEntries(input, "プロセス").flatMap((process) =>
+        questions: listEntries(input, "固有プロセス").flatMap((process) =>
           strengths.map((strength) => ({
             processId: String(process.ID),
             strengthNumber: Number(strength.番号),
@@ -81,10 +81,10 @@ function buildOutput(kind: PromptKind, input: UserInput, coreness: number): unkn
     }
     case "coreness":
       return {
-        scores: listEntries(input, "プロセス").map((process) => ({ processId: String(process.ID), coreness })),
+        scores: listEntries(input, "固有プロセス").map((process) => ({ processId: String(process.ID), coreness })),
       };
     case "processLinks": {
-      const processes = listEntries(input, "プロセス");
+      const processes = listEntries(input, "固有プロセス");
       return {
         links: processes.slice(1).map((process, index) => ({
           fromProcessId: String(processes[index]?.ID),

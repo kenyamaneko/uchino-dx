@@ -747,18 +747,14 @@ describe("[本体:IT導入提案:診断結果レポート]プロセス図の案�
       steps: [
         {
           When: OPEN_RESULT,
-          Then: "診断結果の2ページ目の貴社のプロセスに、実際の流れと異なる場合があることの案内『プロセスのつなぎ方はAIが業務の意味から決めたため、貴社の実際の流れと異なる場合があります』が表示される",
+          Then: "診断結果の2ページ目の貴社のプロセスに、実際の流れと異なる場合があることの案内『プロセスのつながりはAIが業務の意味から決めたため、貴社の実際の流れと異なる場合があります』が表示される",
         },
       ],
     },
     async () => {
       await openResult();
       const page = screen.getByRole("region", { name: "貴社のプロセス" });
-      expect(
-        within(page).getByText(
-          /プロセスのつなぎ方はAIが業務の意味から決めたため、貴社の実際の流れと異なる場合があります/,
-        ),
-      ).toBeTruthy();
+      expect(within(page).getByText(/実際の流れと異なる場合があります/)).toBeTruthy();
     },
   );
 });

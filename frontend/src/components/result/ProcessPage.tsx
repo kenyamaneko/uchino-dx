@@ -30,7 +30,7 @@ export function ProcessPage(props: {
         <p className="description">
           以下は、バリューチェーンという手法に基づいて、貴社の業務内容を分析した結果です。
           <br />
-          プロセスのつなぎ方はAIが業務の意味から決めたため、貴社の実際の流れと異なる場合があります。
+          プロセスのつながりはAIが業務の意味から決めたため、貴社の実際の流れと異なる場合があります。
         </p>
         {props.links === null ? <StatusMessage tone="error">{PROCESS_LINKS_UNAVAILABLE_MESSAGE}</StatusMessage> : null}
         <ProcessDiagram processes={diagramProcesses} links={props.links ?? []} />
