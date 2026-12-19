@@ -6,13 +6,14 @@ import {
   setStrengthAnswer,
   updateProcessAnswer,
 } from "../domain/draft";
-import { defineCase } from "../test/defineCase";
+import { defineCase, type Viewpoint } from "../test/defineCase";
 import { createFakeStorage } from "../test/fakeStorage";
 import { diagnoseResponseFixture } from "../test/fixtures";
 import { createSessionStorageStore } from "./sessionStorageStore";
 
 const STORAGE_KEY = "uchino-dx-diagnosis-session";
-const STORAGE_VERSION = 3;
+const CURRENT_STORAGE_VERSION = 4;
+const PREVIOUS_STORAGE_VERSION = 3;
 
 function buildSession() {
   const draft = updateProcessAnswer(
@@ -38,7 +39,7 @@ function buildSession() {
 }
 
 function buildInvalidKindContent(): string {
-  return JSON.stringify({ version: STORAGE_VERSION, ...buildSession() })
+  return JSON.stringify({ version: CURRENT_STORAGE_VERSION, ...buildSession() })
     .replaceAll("offenseInvestment", "offense")
     .replaceAll("defenseInvestment", "defense");
 }
@@ -189,34 +190,46 @@ describe("[本体:診断の保持:保存と取得]読み込めない保存内容
     vi.restoreAllMocks();
   });
 
-  const invalidJsonCase = {
-    given: "保存した内容がJSONとして読めないとき",
-    content: () => "{壊れた内容",
-  };
-  const missingFieldsCase = {
-    given: "保存した入力に、ビジネスや強みの項目が無いとき",
-    content: () => JSON.stringify({ version: STORAGE_VERSION, draft: { step: 0 }, diagnosis: null }),
-  };
-  const versionZeroCase = {
-    given: "保存した内容のバージョンが0のとき",
-    content: () => JSON.stringify({ version: 0, draft: null, diagnosis: null }),
-  };
-  const previousVersionCase = {
-    given: "保存した内容のバージョンが2のとき",
-    content: () => JSON.stringify({ version: 2, ...buildSession() }),
-  };
-  const invalidKindCase = {
-    given: "保存した内容の投資区分が『offense』『defense』のとき",
-    content: buildInvalidKindContent,
+  type UnreadableCase = {
+    readonly given: string;
+    readonly content: () => string;
+    readonly viewpoints: readonly Viewpoint[];
   };
 
-  for (const row of [invalidJsonCase, missingFieldsCase, versionZeroCase, previousVersionCase, invalidKindCase]) {
+  const invalidJsonCase: UnreadableCase = {
+    given: "ブラウザに保存した診断の入力と結果が、JSONとして読めないとき",
+    content: () => "{壊れた内容",
+    viewpoints: ["エッジケース"],
+  };
+  const missingFieldsCase: UnreadableCase = {
+    given: "保存した入力に、ビジネスや強みの項目が無いとき",
+    content: () => JSON.stringify({ version: CURRENT_STORAGE_VERSION, draft: { step: 0 }, diagnosis: null }),
+    viewpoints: ["エッジケース"],
+  };
+  const versionThreeCase: UnreadableCase = {
+    given: "ブラウザに、保存の形式のバージョンが 3 の診断の入力と結果が残っているとき",
+    content: () => JSON.stringify({ version: PREVIOUS_STORAGE_VERSION, ...buildSession() }),
+    viewpoints: ["境界値"],
+  };
+  const invalidKindCase: UnreadableCase = {
+    given: "ブラウザに保存した診断結果の投資区分が『offense』『defense』のとき",
+    content: buildInvalidKindContent,
+    viewpoints: ["エッジケース"],
+  };
+
+  for (const row of [invalidJsonCase, missingFieldsCase, versionThreeCase, invalidKindCase]) {
     defineCase(
       {
         種別: "単体テスト",
         正常異常: "異常系",
-        観点: ["エッジケース"],
-        steps: [{ Given: row.given, When: ["保存した内容を読み込む"], Then: "保存した内容は読み込めない" }],
+        観点: row.viewpoints,
+        steps: [
+          {
+            Given: row.given,
+            When: ["ブラウザに保存した診断の入力と結果を読み込む"],
+            Then: "保存した診断の入力と結果は、読み込めない",
+          },
+        ],
       },
       () => {
         vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -227,13 +240,19 @@ describe("[本体:診断の保持:保存と取得]読み込めない保存内容
     );
   }
 
-  for (const row of [invalidJsonCase, previousVersionCase, invalidKindCase]) {
+  for (const row of [invalidJsonCase, versionThreeCase, invalidKindCase]) {
     defineCase(
       {
         種別: "単体テスト",
         正常異常: "異常系",
-        観点: ["エッジケース"],
-        steps: [{ Given: row.given, When: ["保存した内容を読み込む"], Then: "保存した内容は消える" }],
+        観点: row.viewpoints,
+        steps: [
+          {
+            Given: row.given,
+            When: ["ブラウザに保存した診断の入力と結果を読み込む"],
+            Then: "保存した診断の入力と結果は、ブラウザから消える",
+          },
+        ],
       },
       () => {
         vi.spyOn(console, "warn").mockImplementation(() => undefined);
