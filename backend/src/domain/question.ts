@@ -22,15 +22,27 @@ export type QuestionDraft = {
   readonly answerExample: string;
 };
 
+/** 質問を作れなかった、固有プロセスと強みの組。強みは入力の強みの何番目か（0から）で示す。 */
+export type MissingQuestionPair = {
+  readonly processId: string;
+  readonly strengthIndex: number;
+};
+
+/** AI が作った質問を、固有プロセスと強みの組に対応づけた結果。questions は固有プロセス、強みの順に並ぶ。 */
+export type ResolvedQuestions = {
+  readonly questions: GeneratedQuestion[];
+  readonly missingPairs: MissingQuestionPair[];
+};
+
 /**
- * AI が作った質問が、固有プロセスと強みの組ごとにちょうど1問ずつあることを確かめ、強みの文に直す。
- * 対象外のプロセスID・強みの番号、重複、欠けがあるときは AiOutputInvalidError になる。
+ * AI が作った質問を、強みの文に直し、固有プロセスと強みの組ごとに並べる。AI が作れなかった組は、質問に含めず、missingPairs に返す。
+ * 対象外のプロセスID・強みの番号、重複があるとき、また1問も作れていないときは AiOutputInvalidError になる。
  */
 export function resolveGeneratedQuestions(
   processes: readonly QuestionProcess[],
   strengths: readonly string[],
   drafts: readonly QuestionDraft[],
-): GeneratedQuestion[] {
+): ResolvedQuestions {
   const processIds = new Set(processes.map((process) => process.id));
   const generated = new Map<string, GeneratedQuestion>();
   for (const draft of drafts) {
@@ -51,15 +63,18 @@ export function resolveGeneratedQuestions(
       answerExample: draft.answerExample,
     });
   }
-  const ordered: GeneratedQuestion[] = [];
+  const questions: GeneratedQuestion[] = [];
+  const missingPairs: MissingQuestionPair[] = [];
   for (const process of processes) {
-    for (let strengthIndex = 0; strengthIndex < strengths.length; strengthIndex += 1) {
+    for (let strengthIndex = 0; strengthIndex < strengths.length; strengthIndex++) {
       const question = generated.get(`${process.id}:${strengthIndex}`);
       if (question === undefined) {
-        throw new AiOutputInvalidError(`プロセスと強みの組の質問が無い: ${process.id} ${strengthIndex}`);
+        missingPairs.push({ processId: process.id, strengthIndex });
+      } else {
+        questions.push(question);
       }
-      ordered.push(question);
     }
   }
-  return ordered;
+  if (questions.length === 0) throw new AiOutputInvalidError("質問が1問も作られていない");
+  return { questions, missingPairs };
 }

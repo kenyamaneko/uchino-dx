@@ -244,7 +244,7 @@ describe("[本体:事業内容入力:事業部門]質問の生成", () => {
         {
           Given: "AI が、質問を 1 問も返さないとき",
           When: ["強み『対応が早い』と、固有プロセス『接客する』を指定して質問を生成する"],
-          Then: "AI の質問に、質問が無い固有プロセスと強みの組があることを示すエラーになる",
+          Then: "AI の質問が 1 問も無いことを示すエラーになる",
         },
       ],
     },
@@ -258,7 +258,7 @@ describe("[本体:事業内容入力:事業部門]質問の生成", () => {
       });
 
       await expect(attempt).rejects.toThrow(AiOutputInvalidError);
-      await expect(attempt).rejects.toThrow("プロセスと強みの組の質問が無い");
+      await expect(attempt).rejects.toThrow("質問が1問も作られていない");
     },
   );
 

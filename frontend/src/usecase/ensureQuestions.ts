@@ -5,6 +5,7 @@ import type { DiagnosisApi } from "../port/diagnosisApi";
 
 /**
  * 選んだ価値創出のプロセスと入力した強みの組に、質問がそろうようにする。質問が無い組があるときだけ質問を生成する。
+ * 生成のあとも質問が無い組があるときは、質問を足さず、その組を警告として記録する。
  */
 export async function ensureQuestions(params: {
   readonly api: DiagnosisApi;
@@ -17,5 +18,8 @@ export async function ensureQuestions(params: {
   if (missing.length === 0) return draft.questions;
   const generated = await api.generateQuestions(draft, valueCreationProcessIds);
   // 回答を保つため、すでにある質問は残す。
-  return mergeGeneratedQuestions(draft.questions, generated);
+  const questions = mergeGeneratedQuestions(draft.questions, generated);
+  const unavailablePairs = findMissingQuestionPairs(questions, listEnteredStrengths(draft), valueCreationProcessIds);
+  if (unavailablePairs.length > 0) console.warn("質問を作れなかった固有プロセスと強みの組がある", { unavailablePairs });
+  return questions;
 }

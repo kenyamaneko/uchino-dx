@@ -13,7 +13,10 @@ export type GeneratedQuestion = {
   readonly answerExample: string;
 };
 
-/** 質問生成 API の応答。固有プロセスと強みの組ごとに1問ずつ。 */
+/**
+ * 質問生成 API の応答。固有プロセスと強みの組ごとに1問ずつ。
+ * AI が質問を作れなかった組は含まない。1問も作れなかったときは、ai_output_invalid のエラーになる。
+ */
 export type GenerateQuestionsResponse = {
   readonly questions: readonly GeneratedQuestion[];
 };

@@ -300,6 +300,33 @@ describe("[本体:IT導入提案:診断の実行]コア度の採点のリクエ�
       expect(result.valueCreationResults[0]?.coreness).toBe(0);
     },
   );
+
+  defineCase(
+    {
+      種別: "単体テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗", "件数・有無"],
+      steps: [
+        {
+          Given: "AI の採点を呼び出せないとき",
+          When: ["価値創出の固有プロセス『接客する』の回答を、強みごとの回答なしで指定して、診断を送信する"],
+          Then: "固有プロセス『接客する』の結果のコア度が 0 点になる",
+        },
+      ],
+    },
+    async () => {
+      harness.corenessScorer.failure = new AiUnavailableError("呼び出してはいけない");
+
+      const result = await harness.diagnose(
+        createDiagnosisAnswers({
+          valueCreationProcesses: [{ ...createValueCreationAnswer(MASTER_IDS.serviceProcess), answers: [] }],
+        }),
+        CLIENT,
+      );
+
+      expect(result.valueCreationResults[0]?.coreness).toBe(0);
+    },
+  );
 });
 
 describe("[本体:IT導入提案:診断の実行]診断結果の算出", () => {

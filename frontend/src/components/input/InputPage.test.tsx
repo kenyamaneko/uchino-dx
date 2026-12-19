@@ -1,11 +1,19 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { API_PATHS, type ApiErrorCode, buildDiagnosisInputPath } from "@uchino-dx/api-contract";
+import type { UserEvent } from "@testing-library/user-event";
+import {
+  API_PATHS,
+  type ApiErrorCode,
+  buildDiagnosisInputPath,
+  type GenerateQuestionsRequest,
+  type GenerateQuestionsResponse,
+} from "@uchino-dx/api-contract";
 import { HttpResponse, http } from "msw";
 import { describe, expect, vi } from "vitest";
 import { createDeferred } from "../../test/deferred";
 import { defineCase } from "../../test/defineCase";
-import { METAL_BUSINESS_ID, metalDiagnosisInputFixture } from "../../test/fixtures";
+import { houseDiagnosisInputFixture, METAL_BUSINESS_ID, metalDiagnosisInputFixture } from "../../test/fixtures";
 import {
+  answerCurrentLaborSavingAsNoIssue,
   checkOption,
   clickNext,
   completeMetalDivision,
@@ -68,6 +76,135 @@ async function openIndirect() {
   const user = await openDivision();
   await completeMetalDivision(user);
   await screen.findByRole("checkbox", { name: "請求・入金確認" });
+  return user;
+}
+
+const AI_OUTPUT_INVALID_MESSAGE = "AIの回答を確認できませんでした。入力内容は残っています。もう一度お試しください";
+const AI_OUTPUT_INVALID_PATTERN = /AIの回答を確認できませんでした/;
+const NO_QUESTION_NOTICE_PATTERN = /質問を表示できませんでした/;
+const METHOD_TASK_NAME = "加工方法を決定する";
+const METHOD_PROCESS_ID = "test-process-method";
+const ESTIMATE_TASK_NAME = "工数を見積もり、納期を回答する";
+const SCHEDULE_TASK_NAME = "設備・作業を割り当てる";
+
+type QuestionPair = { readonly processId: string; readonly strength: string };
+
+const processNameById: ReadonlyMap<string, string> = new Map(
+  [...metalDiagnosisInputFixture.processes, ...houseDiagnosisInputFixture.processes].map((process) => [
+    process.id,
+    process.name,
+  ]),
+);
+
+/** 指定した固有プロセスと強みの組のうち、除く組以外の質問を返す。 */
+function buildQuestionsExcluding(
+  request: GenerateQuestionsRequest,
+  excludedPairs: readonly QuestionPair[],
+): GenerateQuestionsResponse {
+  const questions = request.processIds.flatMap((processId) =>
+    request.strengths
+      .filter((strength) => !excludedPairs.some((pair) => pair.processId === processId && pair.strength === strength))
+      .map((strength) => ({
+        processId,
+        strength,
+        question: `${processNameById.get(processId)}のプロセスで、${strength}に関わる工夫を教えてください。`,
+        answerExample: `${processNameById.get(processId)}で、過去の案件を参考にしている`,
+      })),
+  );
+  return { questions };
+}
+
+/** 質問の生成に、指定した組の質問だけを除いて、ほかの組の質問を返す。 */
+function respondToQuestionsWithout(excludedPairs: readonly QuestionPair[]): void {
+  server.use(
+    http.post(API_PATHS.questions, async ({ request }) => {
+      const body = (await request.json()) as GenerateQuestionsRequest;
+      receivedBodies.questions.push(body);
+      return HttpResponse.json(buildQuestionsExcluding(body, excludedPairs));
+    }),
+  );
+}
+
+/** 質問の生成の応答を、テストが指定した時点まで待たせてから、すべての組の質問を返す。 */
+function respondToQuestionsAfter(release: Promise<void>): void {
+  server.use(
+    http.post(API_PATHS.questions, async ({ request }) => {
+      const body = (await request.json()) as GenerateQuestionsRequest;
+      receivedBodies.questions.push(body);
+      await release;
+      return HttpResponse.json(buildQuestionsExcluding(body, []));
+    }),
+  );
+}
+
+/** 質問の生成を、質問が 1 問も作れなかったときのエラーにする。 */
+function failToGenerateAnyQuestion(): void {
+  server.use(
+    http.post(API_PATHS.questions, () => createErrorResponse("ai_output_invalid", AI_OUTPUT_INVALID_MESSAGE, 502)),
+  );
+}
+
+/** 事業部門で、業務を開く。回答の状態は問わない。 */
+async function openTask(user: UserEvent, taskName: string): Promise<void> {
+  await user.click(await screen.findByRole("button", { name: (name) => name.startsWith(`${taskName}、`) }));
+}
+
+/** 事業部門で、価値創出の業務を開き、すべての質問の回答の選択に『わからない・特になし』を選ぶ。 */
+async function answerQuestionsAsUnknown(user: UserEvent, taskName: string, questionCount: number): Promise<void> {
+  await user.click(await screen.findByRole("button", { name: `${taskName}、未回答` }));
+  const selects = await screen.findAllByRole("combobox", { name: "回答の選択" });
+  expect(selects).toHaveLength(questionCount);
+  for (const select of selects) {
+    await user.selectOptions(select, "わからない・特になし");
+  }
+}
+
+/** 住宅建築を選び、強み『短納期』を入力し、受注形態『元請』と事業部門の業務『元請として請負契約を結ぶ』を選ぶ。 */
+async function completeHouseOverview(user: UserEvent): Promise<void> {
+  await selectBusiness(user, "住宅建築 — 建設業");
+  await enterStrength(user, "1つ目（必須）", "短納期");
+  await checkOption(user, "元請");
+  await checkOption(user, "元請として請負契約を結ぶ");
+}
+
+/** 強み『短納期』『小ロット対応』を入力し、『加工方法を決定する』の『短納期』の質問だけが無い状態で、事業部門を開く。 */
+async function openDivisionWithoutMethodShortDeliveryQuestion(): Promise<UserEvent> {
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  respondToQuestionsWithout([{ processId: METHOD_PROCESS_ID, strength: "短納期" }]);
+  const user = await openOverview();
+  await selectBusiness(user, "金属加工 — 製造業");
+  await enterStrength(user, "1つ目（必須）", "短納期");
+  await enterStrength(user, "2つ目", "小ロット対応");
+  for (const taskName of [METHOD_TASK_NAME, ESTIMATE_TASK_NAME, SCHEDULE_TASK_NAME, "加工・検査実績を記録する"]) {
+    await checkOption(user, taskName);
+  }
+  await clickNext(user);
+  await screen.findByRole("heading", { name: "事業部門" });
+  return user;
+}
+
+/** 強み『短納期』だけを入力し、『加工方法を決定する』の質問が無い状態で、ほかの業務に回答して『加工方法を決定する』を開く。 */
+async function openMethodTaskWithoutQuestion(): Promise<UserEvent> {
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  respondToQuestionsWithout([{ processId: METHOD_PROCESS_ID, strength: "短納期" }]);
+  const user = await openDivision();
+  await screen.findByRole("heading", { name: "事業部門" });
+  await answerQuestionsAsUnknown(user, ESTIMATE_TASK_NAME, 1);
+  await answerQuestionsAsUnknown(user, SCHEDULE_TASK_NAME, 1);
+  await user.click(await screen.findByRole("button", { name: "加工・検査実績を記録する、未回答" }));
+  await answerCurrentLaborSavingAsNoIssue(user);
+  await openTask(user, METHOD_TASK_NAME);
+  return user;
+}
+
+/** 強み『短納期』『小ロット対応』を入力し、『加工方法を決定する』の『短納期』の質問だけが無い状態で、ほかの業務に回答して『加工方法を決定する』を開く。 */
+async function openMethodTaskWithoutShortDeliveryQuestionOfTwoStrengths(): Promise<UserEvent> {
+  const user = await openDivisionWithoutMethodShortDeliveryQuestion();
+  await answerQuestionsAsUnknown(user, ESTIMATE_TASK_NAME, 2);
+  await answerQuestionsAsUnknown(user, SCHEDULE_TASK_NAME, 2);
+  await user.click(await screen.findByRole("button", { name: "加工・検査実績を記録する、未回答" }));
+  await answerCurrentLaborSavingAsNoIssue(user);
+  await openTask(user, METHOD_TASK_NAME);
   return user;
 }
 
@@ -754,6 +891,349 @@ describe("[本体:事業内容入力:事業概要]業務の候補の取得", () 
   );
 });
 
+const AI_RETURNS_NO_QUESTION = "AI が、質問を 1 問も返さないとき";
+const GENERATION_IS_SLOW = "質問の生成に、時間がかかっているとき";
+const WAIT_FOR_GENERATION = "質問の生成が終わるまで待つ";
+const GIVEN_NO_METHOD_SHORT_DELIVERY_QUESTION = "固有プロセス『加工方法を決定する』と強み『短納期』の質問が無いとき";
+const GIVEN_NO_METHOD_SHORT_DELIVERY_QUESTION_AND_SMALL_LOT_QUESTION =
+  "固有プロセス『加工方法を決定する』と強み『短納期』の質問が無く、強み『小ロット対応』の質問が有るとき";
+const OPEN_METHOD_TASK = "事業部門で、価値創出の業務『加工方法を決定する』を開く";
+const ANSWER_ESTIMATE_SCHEDULE_UNKNOWN =
+  "事業部門で、価値創出の業務『工数を見積もり、納期を回答する』『設備・作業を割り当てる』の回答の選択に『わからない・特になし』を選ぶ";
+const ANSWER_ESTIMATE_SCHEDULE_BOTH_STRENGTHS_UNKNOWN =
+  "事業部門で、価値創出の業務『工数を見積もり、納期を回答する』『設備・作業を割り当てる』の強み『短納期』『小ロット対応』の回答の選択に『わからない・特になし』を選ぶ";
+const ANSWER_METHOD_SMALL_LOT_UNKNOWN =
+  "事業部門で、価値創出の業務『加工方法を決定する』の強み『小ロット対応』の回答の選択に『わからない・特になし』を選ぶ";
+const ANSWER_RECORD_NO_ISSUE = METAL_DIVISION_ANSWERS[1];
+const DIVISION_NEXT = METAL_DIVISION_ANSWERS[2];
+const ENTER_SECOND_STRENGTH = "事業概要で、強みの2つ目に『小ロット対応』を入力する";
+const OVERVIEW_WITH_TWO_STRENGTHS = [
+  METAL_OVERVIEW_INPUTS[0],
+  METAL_OVERVIEW_INPUTS[1],
+  ENTER_SECOND_STRENGTH,
+  METAL_OVERVIEW_INPUTS[2],
+] as const;
+const OPEN_DIVISION_WITHOUT_METHOD_QUESTION = [
+  START,
+  ...METAL_OVERVIEW_INPUTS,
+  OVERVIEW_NEXT,
+  ANSWER_ESTIMATE_SCHEDULE_UNKNOWN,
+  ANSWER_RECORD_NO_ISSUE,
+  OPEN_METHOD_TASK,
+] as const;
+const OPEN_DIVISION_WITHOUT_METHOD_SHORT_DELIVERY_QUESTION = [
+  START,
+  ...OVERVIEW_WITH_TWO_STRENGTHS,
+  OVERVIEW_NEXT,
+  ANSWER_ESTIMATE_SCHEDULE_BOTH_STRENGTHS_UNKNOWN,
+  ANSWER_RECORD_NO_ISSUE,
+  OPEN_METHOD_TASK,
+] as const;
+
+describe("[本体:事業内容入力:事業概要]質問の生成中の入力の制限", () => {
+  const HOUSE_OVERVIEW_INPUTS = [
+    START,
+    "事業概要で、ビジネス『住宅建築 — 建設業』を選ぶ",
+    "事業概要で、強みの1つ目に『短納期』を入力する",
+    "事業概要で、受注形態『元請』を選ぶ",
+    "事業概要で、事業部門の業務『元請として請負契約を結ぶ』を選ぶ",
+    OVERVIEW_NEXT,
+  ] as const;
+  const BACK_TO_OVERVIEW = "事業部門で、『← 戻る』を押す";
+
+  const lockableFields = [
+    {
+      subject: "事業概要の業種",
+      locked: "選べない",
+      unlocked: "選べる",
+      find: () => screen.getByRole("combobox", { name: "業種" }),
+    },
+    {
+      subject: "事業概要のビジネスの検索欄",
+      locked: "入力できない",
+      unlocked: "入力できる",
+      find: () => screen.getByRole("searchbox", { name: "ビジネス" }),
+    },
+    {
+      subject: "事業概要のビジネスの候補",
+      locked: "選べない",
+      unlocked: "選べる",
+      find: () => screen.getByRole("combobox", { name: "ビジネスの候補" }),
+    },
+    {
+      subject: "事業概要の強みの1つ目の入力欄",
+      locked: "入力できない",
+      unlocked: "入力できる",
+      find: () => screen.getByRole("textbox", { name: "1つ目（必須）" }),
+    },
+    {
+      subject: "事業概要の受注形態『元請』",
+      locked: "選べない",
+      unlocked: "選べる",
+      find: () => screen.getByRole("checkbox", { name: "元請" }),
+    },
+    {
+      subject: "事業概要の事業部門の業務『元請として請負契約を結ぶ』",
+      locked: "選べない",
+      unlocked: "選べる",
+      find: () => screen.getByRole("checkbox", { name: "元請として請負契約を結ぶ" }),
+    },
+  ] as const;
+
+  async function pressNextWithHouseOverview(): Promise<UserEvent> {
+    const user = await openOverview();
+    await completeHouseOverview(user);
+    await clickNext(user);
+    return user;
+  }
+
+  for (const field of lockableFields) {
+    defineCase(
+      {
+        種別: "部品間結合テスト",
+        正常異常: "正常系",
+        steps: [
+          {
+            Given: GENERATION_IS_SLOW,
+            When: HOUSE_OVERVIEW_INPUTS,
+            Then: `${field.subject}は、${field.locked}状態になる`,
+          },
+        ],
+      },
+      async () => {
+        const response = createDeferred();
+        respondToQuestionsAfter(response.promise);
+        await pressNextWithHouseOverview();
+        await screen.findByText(/質問を作成しています/);
+        expect(field.find().matches(":disabled")).toBe(true);
+        response.resolve();
+        await screen.findByRole("heading", { name: "事業部門" });
+      },
+    );
+  }
+
+  for (const field of lockableFields) {
+    defineCase(
+      {
+        種別: "部品間結合テスト",
+        正常異常: "正常系",
+        steps: [
+          {
+            When: [...HOUSE_OVERVIEW_INPUTS, BACK_TO_OVERVIEW],
+            Then: `${field.subject}は、${field.unlocked}状態になる`,
+          },
+        ],
+      },
+      async () => {
+        respondToQuestionsWithout([]);
+        const user = await pressNextWithHouseOverview();
+        await screen.findByRole("heading", { name: "事業部門" });
+        await user.click(screen.getByRole("button", { name: "← 戻る" }));
+        await screen.findByRole("heading", { name: "事業概要" });
+        expect(field.find().matches(":disabled")).toBe(false);
+      },
+    );
+  }
+
+  for (const field of lockableFields) {
+    defineCase(
+      {
+        種別: "部品間結合テスト",
+        正常異常: "異常系",
+        観点: ["外部依存の失敗"],
+        steps: [
+          {
+            Given: AI_RETURNS_NO_QUESTION,
+            When: [...HOUSE_OVERVIEW_INPUTS, WAIT_FOR_GENERATION],
+            Then: `${field.subject}は、${field.unlocked}状態になる`,
+          },
+        ],
+      },
+      async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        failToGenerateAnyQuestion();
+        await pressNextWithHouseOverview();
+        await screen.findByText(AI_OUTPUT_INVALID_PATTERN);
+        expect(field.find().matches(":disabled")).toBe(false);
+      },
+    );
+  }
+});
+
+describe("[本体:事業内容入力:事業部門]質問が無いときの表示", () => {
+  const METHOD_QUESTION_TEXT = "加工方法を決定するのプロセスで、短納期に関わる工夫を教えてください。";
+  const GIVEN_METHOD_QUESTION_EXISTS = `固有プロセス『加工方法を決定する』と強み『短納期』の質問『${METHOD_QUESTION_TEXT}』が有るとき`;
+  const NOTICE_SHOWN = "事業部門に、強み『短納期』について『質問を表示できませんでした』を含む案内が表示される";
+  const BACK_AND_NEXT_AND_OPEN = [
+    "事業部門で、『← 戻る』を押す",
+    "事業概要で、入力を変えずに『次へ →』を押す",
+    OPEN_METHOD_TASK,
+  ] as const;
+
+  async function goBackAndPressNextWithQuestionAvailable(user: UserEvent): Promise<void> {
+    server.resetHandlers();
+    await user.click(screen.getByRole("button", { name: "← 戻る" }));
+    await screen.findByRole("heading", { name: "事業概要" });
+    await clickNext(user);
+    await screen.findByRole("heading", { name: "事業部門" });
+    await openTask(user, METHOD_TASK_NAME);
+  }
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["エッジケース"],
+      steps: [
+        {
+          Given: GIVEN_NO_METHOD_SHORT_DELIVERY_QUESTION,
+          When: OPEN_DIVISION_WITHOUT_METHOD_QUESTION,
+          Then: NOTICE_SHOWN,
+        },
+      ],
+    },
+    async () => {
+      await openMethodTaskWithoutQuestion();
+      const notice = await screen.findByText(NO_QUESTION_NOTICE_PATTERN);
+      expect(notice.textContent).toContain("短納期");
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["エッジケース"],
+      steps: [
+        {
+          Given: GIVEN_NO_METHOD_SHORT_DELIVERY_QUESTION,
+          When: OPEN_DIVISION_WITHOUT_METHOD_QUESTION,
+          Then: "事業部門の『質問を表示できませんでした』を含む案内が、スクリーンリーダーへの状況の通知として表示される",
+        },
+      ],
+    },
+    async () => {
+      await openMethodTaskWithoutQuestion();
+      await screen.findByText(NO_QUESTION_NOTICE_PATTERN);
+      const statuses = screen.getAllByRole("status");
+      expect(statuses.some((status) => NO_QUESTION_NOTICE_PATTERN.test(status.textContent ?? ""))).toBe(true);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["エッジケース"],
+      steps: [
+        {
+          Given: GIVEN_NO_METHOD_SHORT_DELIVERY_QUESTION,
+          When: OPEN_DIVISION_WITHOUT_METHOD_QUESTION,
+          Then: "事業部門の『次へ →』は押せる状態になる",
+        },
+      ],
+    },
+    async () => {
+      await openMethodTaskWithoutQuestion();
+      expect((screen.getByRole("button", { name: "次へ →" }) as HTMLButtonElement).disabled).toBe(false);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["エッジケース", "回復確認"],
+      steps: [
+        {
+          Given: GIVEN_NO_METHOD_SHORT_DELIVERY_QUESTION,
+          When: OPEN_DIVISION_WITHOUT_METHOD_QUESTION,
+          Then: NOTICE_SHOWN,
+        },
+        {
+          Given: GIVEN_METHOD_QUESTION_EXISTS,
+          When: BACK_AND_NEXT_AND_OPEN,
+          Then: "事業部門の『質問を表示できませんでした』を含む案内が消える",
+        },
+      ],
+    },
+    async () => {
+      const user = await openMethodTaskWithoutQuestion();
+      const notice = await screen.findByText(NO_QUESTION_NOTICE_PATTERN);
+      expect(notice.textContent).toContain("短納期");
+      await goBackAndPressNextWithQuestionAvailable(user);
+      expect(screen.queryByText(NO_QUESTION_NOTICE_PATTERN)).toBeNull();
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["エッジケース", "回復確認"],
+      steps: [
+        {
+          Given: GIVEN_NO_METHOD_SHORT_DELIVERY_QUESTION,
+          When: OPEN_DIVISION_WITHOUT_METHOD_QUESTION,
+          Then: NOTICE_SHOWN,
+        },
+        {
+          Given: GIVEN_METHOD_QUESTION_EXISTS,
+          When: BACK_AND_NEXT_AND_OPEN,
+          Then: `事業部門の業務『加工方法を決定する』の質問『${METHOD_QUESTION_TEXT}』が表示される`,
+        },
+      ],
+    },
+    async () => {
+      const user = await openMethodTaskWithoutQuestion();
+      const notice = await screen.findByText(NO_QUESTION_NOTICE_PATTERN);
+      expect(notice.textContent).toContain("短納期");
+      await goBackAndPressNextWithQuestionAvailable(user);
+      expect(await screen.findByRole("group", { name: METHOD_QUESTION_TEXT })).toBeTruthy();
+    },
+  );
+});
+
+describe("[本体:事業内容入力:事業部門]質問が無い強みの回答の扱い", () => {
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["件数・有無"],
+      steps: [
+        {
+          Given: GIVEN_NO_METHOD_SHORT_DELIVERY_QUESTION,
+          When: OPEN_DIVISION_WITHOUT_METHOD_QUESTION,
+          Then: "事業部門の業務『加工方法を決定する』は『完了』になる",
+        },
+      ],
+    },
+    async () => {
+      await openMethodTaskWithoutQuestion();
+      expect(screen.getByRole("button", { name: "加工方法を決定する、完了" })).toBeTruthy();
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["件数・有無"],
+      steps: [
+        {
+          Given: GIVEN_NO_METHOD_SHORT_DELIVERY_QUESTION_AND_SMALL_LOT_QUESTION,
+          When: OPEN_DIVISION_WITHOUT_METHOD_SHORT_DELIVERY_QUESTION,
+          Then: "事業部門の『次へ →』は押せない状態になる",
+        },
+      ],
+    },
+    async () => {
+      await openMethodTaskWithoutShortDeliveryQuestionOfTwoStrengths();
+      expect((screen.getByRole("button", { name: "次へ →" }) as HTMLButtonElement).disabled).toBe(true);
+    },
+  );
+});
+
 describe("[本体:事業内容入力:事業部門]質問の生成", () => {
   const generateQuestions = [START, ...METAL_OVERVIEW_INPUTS, OVERVIEW_NEXT] as const;
 
@@ -914,6 +1394,70 @@ describe("[本体:事業内容入力:事業部門]質問の生成", () => {
       await clickNext(user);
       await screen.findByRole("heading", { name: "事業部門" });
       expect(screen.queryByText(AI_UNAVAILABLE_PATTERN)).toBeNull();
+    },
+  );
+
+  const AI_RETURNS_METHOD_QUESTION =
+    "AI が、固有プロセス『加工方法を決定する』と強み『短納期』の質問『加工方法を決定するのプロセスで、短納期に関わる工夫を教えてください。』を返すとき";
+  const generateQuestionsAndWait = [...generateQuestions, WAIT_FOR_GENERATION] as const;
+
+  async function failToGenerateThenPressNextAgain() {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    failToGenerateAnyQuestion();
+    const user = await openOverview();
+    await completeMetalOverview(user);
+    await clickNext(user);
+    await screen.findByText(AI_OUTPUT_INVALID_PATTERN);
+    server.resetHandlers();
+    await clickNext(user);
+    await screen.findByRole("heading", { name: "事業部門" });
+  }
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗", "回復確認"],
+      steps: [
+        {
+          Given: AI_RETURNS_NO_QUESTION,
+          When: generateQuestionsAndWait,
+          Then: "事業概要に『AIの回答を確認できませんでした』と表示される",
+        },
+        {
+          Given: AI_RETURNS_METHOD_QUESTION,
+          When: ["事業概要で、『次へ →』を押す", WAIT_FOR_GENERATION],
+          Then: "診断の入力画面の事業部門が表示される",
+        },
+      ],
+    },
+    async () => {
+      await failToGenerateThenPressNextAgain();
+      expect(screen.getByRole("heading", { name: "事業部門" })).toBeTruthy();
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗", "回復確認"],
+      steps: [
+        {
+          Given: AI_RETURNS_NO_QUESTION,
+          When: generateQuestionsAndWait,
+          Then: "事業概要に『AIの回答を確認できませんでした』と表示される",
+        },
+        {
+          Given: AI_RETURNS_METHOD_QUESTION,
+          When: ["事業概要で、『次へ →』を押す", WAIT_FOR_GENERATION],
+          Then: "事業概要の『AIの回答を確認できませんでした』の表示が消える",
+        },
+      ],
+    },
+    async () => {
+      await failToGenerateThenPressNextAgain();
+      expect(screen.queryByText(AI_OUTPUT_INVALID_PATTERN)).toBeNull();
     },
   );
 
@@ -1685,6 +2229,59 @@ describe("[本体:事業内容入力:診断の送信]診断の送信内容", () 
           { processId: "test-process-schedule" },
         ],
         laborSavingProcesses: [{ processId: "test-process-record" }],
+      });
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["件数・有無"],
+      steps: [
+        {
+          Given: GIVEN_NO_METHOD_SHORT_DELIVERY_QUESTION_AND_SMALL_LOT_QUESTION,
+          When: [
+            START,
+            ...OVERVIEW_WITH_TWO_STRENGTHS,
+            OVERVIEW_NEXT,
+            ANSWER_ESTIMATE_SCHEDULE_BOTH_STRENGTHS_UNKNOWN,
+            ANSWER_METHOD_SMALL_LOT_UNKNOWN,
+            ANSWER_RECORD_NO_ISSUE,
+            DIVISION_NEXT,
+            "間接部門で、間接業務『請求・入金確認』『給与計算』『経費精算』を選ぶ",
+            "間接部門で、間接業務『請求・入金確認』『給与計算』『経費精算』の困りごとに『ない』を選ぶ",
+            SUBMIT,
+          ],
+          Then: "診断の送信に、価値創出の業務『加工方法を決定する』は、強み『小ロット対応』への回答『わからない・特になし』の 1 件だけが送られる",
+        },
+      ],
+    },
+    async () => {
+      const user = await openDivisionWithoutMethodShortDeliveryQuestion();
+      await answerQuestionsAsUnknown(user, ESTIMATE_TASK_NAME, 2);
+      await answerQuestionsAsUnknown(user, SCHEDULE_TASK_NAME, 2);
+      await answerQuestionsAsUnknown(user, METHOD_TASK_NAME, 1);
+      await user.click(await screen.findByRole("button", { name: "加工・検査実績を記録する、未回答" }));
+      await answerCurrentLaborSavingAsNoIssue(user);
+      await clickNext(user);
+      await screen.findByRole("heading", { name: "間接部門" });
+      const indirectTaskNames = ["請求・入金確認", "給与計算", "経費精算"];
+      for (const name of indirectTaskNames) {
+        await checkOption(user, name);
+      }
+      for (const name of indirectTaskNames) {
+        const section = await screen.findByRole("region", { name: `${name}の回答` });
+        await user.click(within(section).getByRole("radio", { name: "ない" }));
+      }
+      await user.click(screen.getByRole("button", { name: "診断する" }));
+      await screen.findByRole("heading", { name: "攻めの投資" });
+      expect(receivedBodies.diagnoses[0]).toMatchObject({
+        valueCreationProcesses: [
+          { processId: METHOD_PROCESS_ID, answers: [{ strength: "小ロット対応", answer: { kind: "unknown" } }] },
+          { processId: "test-process-estimate" },
+          { processId: "test-process-schedule" },
+        ],
       });
     },
   );

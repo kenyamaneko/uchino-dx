@@ -311,17 +311,19 @@ describe("[本体:事業内容入力:診断の送信]診断の送信内容", () 
     {
       種別: "単体テスト",
       正常異常: "異常系",
+      観点: ["件数・有無"],
       steps: [
         {
           Given: "固有プロセス『加工方法を決定する』の質問が0件のとき",
           When: [`${VALUE_INPUT}${BUILD_DIAGNOSE}`],
-          Then: "固有プロセス『加工方法を決定する』の質問が生成されていないことを示すエラーになる",
+          Then: "固有プロセス『加工方法を決定する』の回答は、強みごとの回答を持たない",
         },
       ],
     },
     () => {
       const draft: InputDraft = { ...buildAnsweredDraft(), questions: [] };
-      expect(() => buildDiagnoseRequest(draft, valueTasks)).toThrow("質問が生成されていません: process-value");
+      const request = buildDiagnoseRequest(draft, valueTasks);
+      expect(request.valueCreationProcesses).toMatchObject([{ processId: "process-value", answers: [] }]);
     },
   );
 });

@@ -57,6 +57,25 @@ describe("[本体:IT導入提案:診断の実行]コア度の採点のリクエ�
       観点: ["件数・有無"],
       steps: [
         {
+          When: ["回答 0 件の固有プロセスを指定して、採点を AI にリクエストする必要があるかを判定する"],
+          Then: "AI に採点をリクエストしないと判定される",
+        },
+      ],
+    },
+    () => {
+      const unanswered = { processId: PROCESS_C, answers: [], systemization: createSystemization() };
+
+      expect(isAllUnknown(unanswered)).toBe(true);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "単体テスト",
+      正常異常: "正常系",
+      観点: ["件数・有無"],
+      steps: [
+        {
           When: [
             "回答 2 件のうち、1 件が「わからない・特になし」、1 件が自由記述『毎朝確認する』の固有プロセスを指定して、採点を AI にリクエストする必要があるかを判定する",
           ],

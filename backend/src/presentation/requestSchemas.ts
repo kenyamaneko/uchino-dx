@@ -87,7 +87,7 @@ export const diagnoseRequestSchema = z.object({
   businessId: id,
   selectedFormIds: z.array(id),
   strengths,
-  valueCreationProcesses: z.array(z.object({ processId: id, answers: z.array(strengthAnswer).min(1), systemization })),
+  valueCreationProcesses: z.array(z.object({ processId: id, answers: z.array(strengthAnswer), systemization })),
   laborSavingProcesses: z.array(z.object({ processId: id, issue, workload, systemization })),
   indirectTasks: z.array(z.object({ indirectTaskId: id, issue, workload, systemization })),
 }) satisfies z.ZodType<DiagnoseRequest>;

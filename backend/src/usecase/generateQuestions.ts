@@ -4,6 +4,7 @@ import { type GeneratedQuestion, resolveGeneratedQuestions } from "../domain/que
 import type { BusinessChoicesReader } from "../port/businessChoicesReader";
 import type { DiagnosisInputReader } from "../port/diagnosisInputReader";
 import type { QuestionGenerator } from "../port/questionGenerator";
+import { logWarn } from "../utils/logger";
 import type { ConsumeAiOperation } from "./aiOperationLimiter";
 import { findBusinessContext } from "./findBusinessContext";
 
@@ -15,7 +16,8 @@ export type GenerateQuestionsInput = {
 };
 
 /**
- * 選んだ価値創出のプロセスと強みの組ごとに、質問と回答例を生成する。
+ * 選んだ価値創出のプロセスと強みの組ごとに、質問と回答例を生成する。AI が作れなかった組の質問は、含めずに Warn ログへ残す。
+ * 1問も作れなかったときは AiOutputInvalidError になる。
  * ビジネスが見つからないときは BusinessNotFoundError、固有プロセスが対象にないときは InvalidDiagnosisRequestError、
  * 1日あたりの AI を呼ぶ操作の回数の上限に達したときは DailyLimitReachedError、AI の失敗は AiUnavailableError・AiOutputInvalidError になる。
  */
@@ -49,6 +51,11 @@ export function createGenerateQuestions(dependencies: GenerateQuestionsDependenc
       strengths,
       processes,
     });
-    return resolveGeneratedQuestions(processes, strengths, drafts);
+    const { questions, missingPairs } = resolveGeneratedQuestions(processes, strengths, drafts);
+    if (missingPairs.length > 0) {
+      // 強みは利用者の入力で、Workers のログに残す内容を増やさないため、強みの文ではなく番号を残す。
+      logWarn("AI が質問を作れなかった固有プロセスと強みの組がある", { businessId, missingPairs });
+    }
+    return questions;
   };
 }

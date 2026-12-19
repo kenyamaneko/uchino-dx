@@ -27,7 +27,7 @@ export type Systemization = {
   readonly usesDataLinkage: boolean;
 };
 
-/** 価値創出の固有プロセスの回答。 */
+/** 価値創出の固有プロセスの回答。answers は、質問を表示できた強みの回答だけを持つ。質問を表示できた強みが無いときは、空になる。 */
 export type ValueCreationProcessAnswer = {
   readonly processId: string;
   readonly answers: readonly StrengthAnswer[];

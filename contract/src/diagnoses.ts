@@ -1,6 +1,9 @@
 import type { Issue, StrengthAnswer, Systemization, Workload } from "./answers";
 
-/** 価値創出のプロセスの回答。強みごとの回答とシステム化状況。 */
+/**
+ * 価値創出のプロセスの回答。強みごとの回答とシステム化状況。
+ * answers は、質問を表示できた強みの回答だけを持つ。質問を表示できた強みが無いときは、空の配列になる。
+ */
 export type ValueCreationProcessAnswer = {
   readonly processId: string;
   readonly answers: readonly StrengthAnswer[];

@@ -287,6 +287,7 @@ export function InputPage(props: {
                   diagnosisInput={diagnosisInput.state}
                   errors={errors}
                   notice={selectionNotice}
+                  isDisabled={isBusy}
                   onReloadDiagnosisInput={diagnosisInput.reload}
                   onChangeIndustry={handleChangeIndustry}
                   onSelectBusiness={handleSelectBusiness}

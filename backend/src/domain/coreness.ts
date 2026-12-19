@@ -13,7 +13,7 @@ export type ProcessCoreness = {
   readonly coreness: number;
 };
 
-/** すべての回答が「わからない・特になし」の固有プロセスは、AI に渡さず0点にする。 */
+/** すべての回答が「わからない・特になし」の固有プロセスは、AI に渡さず0点にする。回答が無い固有プロセスも、根拠が無いため同じ扱いにする。 */
 export function isAllUnknown(process: ValueCreationProcessAnswer): boolean {
   return process.answers.every((answer) => answer.answer.kind === "unknown");
 }

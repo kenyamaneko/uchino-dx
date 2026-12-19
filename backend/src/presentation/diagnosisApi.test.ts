@@ -31,6 +31,7 @@ const AI_OUTPUT_INVALID_MESSAGE = "AIの回答を確認できませんでした�
 const INTERNAL_ERROR_MESSAGE = "処理に失敗しました。時間をおいて、もう一度お試しください";
 const CLIENT_LIMIT_MESSAGE = "この環境からの本日の利用回数が上限に達しました。明日以降にお試しください";
 const GLOBAL_LIMIT_MESSAGE = "本日の診断の受付は上限に達しました。明日以降にお試しください";
+const MISSING_QUESTION_PAIRS_LOG_MESSAGE = "AI が質問を作れなかった固有プロセスと強みの組がある";
 
 const QUESTION = "接客のプロセスで、どんな工夫をしていますか";
 const ANSWER_EXAMPLE = "毎朝確認する";
@@ -63,6 +64,7 @@ const PROCESS_LINKS_WHEN =
 let harness: ReturnType<typeof createLimitedDiagnosisHarness>;
 let app: ReturnType<typeof createApp>;
 let errorLog: ReturnType<typeof vi.spyOn>;
+let warnLog: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   harness = createLimitedDiagnosisHarness();
@@ -75,11 +77,19 @@ beforeEach(() => {
     diagnose: harness.diagnose,
   });
   errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  warnLog = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 });
 
 afterEach(() => {
   errorLog.mockRestore();
+  warnLog.mockRestore();
 });
+
+/** 出力された Warn ログのうち、メッセージが一致するものを、JSON として読んだ形で返す。 */
+function readWarnLogs(message: string): Record<string, unknown>[] {
+  const logs: Record<string, unknown>[] = warnLog.mock.calls.map((call: unknown[]) => JSON.parse(String(call[0])));
+  return logs.filter((log) => log.message === message);
+}
 
 function postJson(
   path: string,
@@ -575,15 +585,85 @@ describe("[本体:事業内容入力:事業部門]質問の生成", () => {
       expect(await recoveredResponse.json()).toMatchObject({ questions: [{ question: QUESTION }] });
     },
   );
+});
+
+const TWO_STRENGTHS_QUESTIONS_WHEN =
+  "質問生成 API に、ビジネス『小売店』、強み『対応が早い』『品質が高い』、価値創出の固有プロセス『接客する』を指定して呼び出す";
+const AI_RETURNS_ONLY_FIRST_STRENGTH_QUESTION = `AI が、価値創出の固有プロセス『接客する』の、強み『対応が早い』の質問『${QUESTION}』と回答例『${ANSWER_EXAMPLE}』だけを返し、強み『品質が高い』の質問を返さないとき`;
+const AI_RETURNS_BOTH_STRENGTH_QUESTIONS = `AI が、価値創出の固有プロセス『接客する』の、強み『対応が早い』『品質が高い』それぞれの質問『${QUESTION}』と回答例『${ANSWER_EXAMPLE}』を返すとき`;
+const AI_RETURNS_QUESTION_FOR_FIRST_STRENGTH = `AI が、価値創出の固有プロセス『接客する』の、強み『対応が早い』の質問『${QUESTION}』と回答例『${ANSWER_EXAMPLE}』を返すとき`;
+const AI_RETURNS_NO_QUESTION = "AI が、質問を 1 問も返さないとき";
+const twoStrengthsQuestionsRequest = { ...questionsRequest, strengths: ["対応が早い", "品質が高い"] };
+
+function setQuestionDraftForStrengths(strengthIndexes: readonly number[]): void {
+  harness.questionGenerator.drafts = strengthIndexes.map((strengthIndex) => ({
+    processId: MASTER_IDS.serviceProcess,
+    strengthIndex,
+    question: QUESTION,
+    answerExample: ANSWER_EXAMPLE,
+  }));
+}
+
+type QuestionsResponseBody = {
+  questions: { processId: string; strength: string; question: string }[];
+};
+
+describe("[本体:事業内容入力:事業部門]質問を作れなかったときの応答", () => {
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗", "件数・有無"],
+      steps: [
+        {
+          Given: AI_RETURNS_ONLY_FIRST_STRENGTH_QUESTION,
+          When: [TWO_STRENGTHS_QUESTIONS_WHEN],
+          Then: "応答のステータスは 200 になる",
+        },
+      ],
+    },
+    async () => {
+      setQuestionDraftForStrengths([0]);
+
+      const response = await postJson("/api/questions", twoStrengthsQuestionsRequest);
+
+      expect(response.status).toBe(200);
+    },
+  );
 
   defineCase(
     {
       種別: "部品間結合テスト",
       正常異常: "異常系",
-      観点: ["外部依存の失敗"],
+      観点: ["外部依存の失敗", "件数・有無"],
       steps: [
         {
-          Given: "AI が、価値創出の固有プロセス『接客する』と強み『対応が早い』の組の質問を返さないとき",
+          Given: AI_RETURNS_ONLY_FIRST_STRENGTH_QUESTION,
+          When: [TWO_STRENGTHS_QUESTIONS_WHEN],
+          Then: `強み『対応が早い』の質問『${QUESTION}』の 1 問だけが返る`,
+        },
+      ],
+    },
+    async () => {
+      setQuestionDraftForStrengths([0]);
+
+      const response = await postJson("/api/questions", twoStrengthsQuestionsRequest);
+
+      const body = (await response.json()) as QuestionsResponseBody;
+      expect(body.questions.map(({ strength, question }) => ({ strength, question }))).toEqual([
+        { strength: "対応が早い", question: QUESTION },
+      ]);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗", "件数・有無"],
+      steps: [
+        {
+          Given: AI_RETURNS_NO_QUESTION,
           When: [GENERATE_QUESTIONS_WHEN],
           Then: "ステータス 502 のエラーが返る",
         },
@@ -602,10 +682,10 @@ describe("[本体:事業内容入力:事業部門]質問の生成", () => {
     {
       種別: "部品間結合テスト",
       正常異常: "異常系",
-      観点: ["外部依存の失敗"],
+      観点: ["外部依存の失敗", "件数・有無"],
       steps: [
         {
-          Given: "AI が、価値創出の固有プロセス『接客する』と強み『対応が早い』の組の質問を返さないとき",
+          Given: AI_RETURNS_NO_QUESTION,
           When: [GENERATE_QUESTIONS_WHEN],
           Then: `エラー『${AI_OUTPUT_INVALID_MESSAGE}』が返る`,
         },
@@ -619,6 +699,127 @@ describe("[本体:事業内容入力:事業部門]質問の生成", () => {
       expect(await response.json()).toMatchObject({
         error: { code: "ai_output_invalid", message: AI_OUTPUT_INVALID_MESSAGE },
       });
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗", "件数・有無", "回復確認"],
+      steps: [
+        {
+          Given: AI_RETURNS_ONLY_FIRST_STRENGTH_QUESTION,
+          When: [TWO_STRENGTHS_QUESTIONS_WHEN],
+          Then: `強み『対応が早い』の質問『${QUESTION}』の 1 問だけが返る`,
+        },
+        {
+          Given: AI_RETURNS_BOTH_STRENGTH_QUESTIONS,
+          When: [TWO_STRENGTHS_QUESTIONS_WHEN],
+          Then: "すべての強みの質問が返る",
+        },
+      ],
+    },
+    async () => {
+      setQuestionDraftForStrengths([0]);
+      const partialResponse = await postJson("/api/questions", twoStrengthsQuestionsRequest);
+      const partialBody = (await partialResponse.json()) as QuestionsResponseBody;
+      expect(partialBody.questions.map(({ strength, question }) => ({ strength, question }))).toEqual([
+        { strength: "対応が早い", question: QUESTION },
+      ]);
+
+      setQuestionDraftForStrengths([0, 1]);
+      const recoveredResponse = await postJson("/api/questions", twoStrengthsQuestionsRequest);
+
+      const recoveredBody = (await recoveredResponse.json()) as QuestionsResponseBody;
+      expect(recoveredBody.questions.map(({ processId, strength }) => ({ processId, strength }))).toEqual([
+        { processId: MASTER_IDS.serviceProcess, strength: "対応が早い" },
+        { processId: MASTER_IDS.serviceProcess, strength: "品質が高い" },
+      ]);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗", "件数・有無", "回復確認"],
+      steps: [
+        {
+          Given: AI_RETURNS_NO_QUESTION,
+          When: [GENERATE_QUESTIONS_WHEN],
+          Then: "ステータス 502 のエラーが返る",
+        },
+        {
+          Given: AI_RETURNS_QUESTION_FOR_FIRST_STRENGTH,
+          When: [GENERATE_QUESTIONS_WHEN],
+          Then: "すべての強みの質問が返る",
+        },
+      ],
+    },
+    async () => {
+      harness.questionGenerator.drafts = [];
+      const failedResponse = await postJson("/api/questions", questionsRequest);
+      expect(failedResponse.status).toBe(502);
+
+      setQuestionDraftForStrengths([0]);
+      const recoveredResponse = await postJson("/api/questions", questionsRequest);
+
+      const recoveredBody = (await recoveredResponse.json()) as QuestionsResponseBody;
+      expect(recoveredBody.questions.map(({ processId, strength }) => ({ processId, strength }))).toEqual([
+        { processId: MASTER_IDS.serviceProcess, strength: "対応が早い" },
+      ]);
+    },
+  );
+});
+
+describe("[本体:事業内容入力:事業部門]質問を作れなかった組の警告ログ", () => {
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["外部依存の失敗"],
+      steps: [
+        {
+          Given: AI_RETURNS_ONLY_FIRST_STRENGTH_QUESTION,
+          When: [TWO_STRENGTHS_QUESTIONS_WHEN],
+          Then: "警告ログの内容は、メッセージ『AI が質問を作れなかった固有プロセスと強みの組がある』、ビジネス『小売店』の ID、質問を作れなかった組 (固有プロセス『接客する』の ID と強みの番号 1) だけになる",
+        },
+      ],
+    },
+    async () => {
+      setQuestionDraftForStrengths([0]);
+
+      await postJson("/api/questions", twoStrengthsQuestionsRequest);
+
+      expect(readWarnLogs(MISSING_QUESTION_PAIRS_LOG_MESSAGE)).toEqual([
+        {
+          message: MISSING_QUESTION_PAIRS_LOG_MESSAGE,
+          businessId: MASTER_IDS.business,
+          missingPairs: [{ processId: MASTER_IDS.serviceProcess, strengthIndex: 1 }],
+        },
+      ]);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "正常系",
+      steps: [
+        {
+          Given: AI_RETURNS_BOTH_STRENGTH_QUESTIONS,
+          When: [TWO_STRENGTHS_QUESTIONS_WHEN],
+          Then: "警告ログ『AI が質問を作れなかった固有プロセスと強みの組がある』は出力されない",
+        },
+      ],
+    },
+    async () => {
+      setQuestionDraftForStrengths([0, 1]);
+
+      await postJson("/api/questions", twoStrengthsQuestionsRequest);
+
+      expect(readWarnLogs(MISSING_QUESTION_PAIRS_LOG_MESSAGE)).toEqual([]);
     },
   );
 });
@@ -1333,6 +1534,38 @@ describe("[本体:IT導入提案:診断の実行]診断結果の算出", () => {
       expect(await recoveredResponse.json()).toMatchObject({
         indirectTaskResults: [{ indirectTaskId: MASTER_IDS.expenseTask, fullTimeEquivalent: 2 }],
       });
+    },
+  );
+});
+
+describe("[本体:事業内容入力:診断の送信]診断の送信内容のバリデーション", () => {
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "正常系",
+      観点: ["件数・有無"],
+      steps: [
+        {
+          When: [
+            `診断 API に、${SHOP_AND_STRENGTH}、価値創出の固有プロセス『接客する』の回答を、強みごとの回答なしで指定して、間接業務『経費精算』の回答（専任 2 人、システムの割合 0%、困りごと『手作業が多い』）、間接業務『採用』の回答（専任・兼任ともに空欄、システムの割合 0%、困りごと『手作業が多い』）を指定して呼び出す`,
+          ],
+          Then: "診断 API の応答は、ステータス 200 になる",
+        },
+      ],
+    },
+    async () => {
+      const response = await postJson(
+        "/api/diagnoses",
+        buildDiagnoseRequestBody({
+          valueCreationProcesses: [{ ...createValueCreationAnswer(MASTER_IDS.serviceProcess), answers: [] }],
+          indirectTasks: [
+            toRequestBody(createIndirectTaskAnswer(MASTER_IDS.expenseTask, 2)),
+            toRequestBody(createIndirectTaskAnswer(MASTER_IDS.recruitTask, undefined)),
+          ],
+        }),
+      );
+
+      expect(response.status).toBe(200);
     },
   );
 });

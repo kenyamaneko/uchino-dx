@@ -39,6 +39,7 @@ function ProcessChoices(props: {
   readonly candidates: readonly ProcessItem[];
   readonly input: DiagnosisInputResponse;
   readonly selectedProcessIds: readonly string[];
+  readonly isDisabled: boolean;
   readonly onToggle: (processId: string, isChecked: boolean) => void;
 }) {
   const stages = props.input.stages.filter((stage) => props.candidates.some((process) => process.stageId === stage.id));
@@ -56,6 +57,7 @@ function ProcessChoices(props: {
                   key={process.id}
                   label={process.name}
                   checked={props.selectedProcessIds.includes(process.id)}
+                  isDisabled={props.isDisabled}
                   onChange={(isChecked) => props.onToggle(process.id, isChecked)}
                 />
               ))}
@@ -66,13 +68,14 @@ function ProcessChoices(props: {
   );
 }
 
-/** 事業概要の入力。業種、強み、形態、事業部門の業務を選ぶ。 */
+/** 事業概要の入力。業種、強み、形態、事業部門の業務を選ぶ。isDisabled が true のあいだは、すべての入力欄を操作できない。 */
 export function BusinessOverviewStep(props: {
   readonly draft: InputDraft;
   readonly choices: BusinessChoicesResponse;
   readonly diagnosisInput: ResourceState<DiagnosisInputResponse>;
   readonly errors: OverviewErrors;
   readonly notice: string;
+  readonly isDisabled: boolean;
   readonly onReloadDiagnosisInput: () => void;
   readonly onChangeIndustry: (industryId: string) => void;
   readonly onSelectBusiness: (businessId: string) => void;
@@ -107,6 +110,7 @@ export function BusinessOverviewStep(props: {
           <select
             id="industry-select"
             value={draft.industryId}
+            disabled={props.isDisabled}
             onChange={(event) => {
               setQuery("");
               props.onChangeIndustry(event.target.value);
@@ -127,11 +131,13 @@ export function BusinessOverviewStep(props: {
             type="search"
             placeholder="ビジネスを検索"
             value={query}
+            disabled={props.isDisabled}
             onChange={(event) => setQuery(event.target.value)}
           />
           <select
             aria-label="ビジネスの候補"
             value={draft.businessId}
+            disabled={props.isDisabled}
             onChange={(event) => {
               setQuery("");
               props.onSelectBusiness(event.target.value);
@@ -164,6 +170,7 @@ export function BusinessOverviewStep(props: {
               type="text"
               maxLength={FREE_TEXT_MAX_LENGTH}
               value={strength}
+              disabled={props.isDisabled}
               onChange={(event) => props.onChangeStrength(index, event.target.value)}
             />
           </div>
@@ -182,6 +189,7 @@ export function BusinessOverviewStep(props: {
                   key={form.id}
                   label={form.name}
                   checked={draft.selectedFormIds.includes(form.id)}
+                  isDisabled={props.isDisabled}
                   onChange={(isChecked) => props.onToggleForm(form.id, isChecked)}
                 />
               ))}
@@ -204,6 +212,7 @@ export function BusinessOverviewStep(props: {
                 candidates={candidates}
                 input={input}
                 selectedProcessIds={draft.selectedProcessIds}
+                isDisabled={props.isDisabled}
                 onToggle={props.onToggleProcess}
               />
             );

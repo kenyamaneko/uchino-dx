@@ -16,6 +16,7 @@ import { buildDiagnoseResponseWithoutProposals } from "../test/fixtures";
 import { defineLayoutCase } from "../test/layoutCase";
 import { findElementsOutsideViewportWidth, findOverlappingElements } from "../test/layoutChecks";
 import { CONTROL_SELECTOR, mockApi, seedRawSession } from "../test/layoutFixtures";
+import { omitQuestionOf } from "../test/layoutHomeOperations";
 import {
   answerIndirectTasksAsNoIssue,
   clickNext,
@@ -367,6 +368,40 @@ test.describe("[本体:画面構成:レイアウト]パソコンの幅での操�
         await expect(page.getByText(/矢印なしで表示しています/)).toBeVisible();
         await expect(page.getByRole("img", { name: /^プロセス:/ }).locator("svg")).toBeVisible();
         return measureLayout(page, RESULT_SELECTOR);
+      }),
+  );
+
+  defineNoLayoutBreakCases(
+    {
+      given: `${WIDTH}で、固有プロセス『加工方法を決定する』と強み『短納期』の質問が無いとき`,
+      when: [
+        ...OPEN_METAL_DIVISION,
+        "事業部門で、価値創出の業務『工数を見積もり、納期を回答する』『設備・作業を割り当てる』の回答の選択に『わからない・特になし』を選ぶ",
+        "事業部門で、省力化の業務『加工・検査実績を記録する』の困りごとに『ない』を選ぶ",
+        OPEN_FIRST_QUESTION,
+      ],
+      subject: "事業部門",
+      outcome: "異常系",
+      viewpoints: ["エッジケース"],
+    },
+    (page) =>
+      measureOnce("division-no-question", async () => {
+        await mockApi(page);
+        await omitQuestionOf(page, "test-process-method", "短納期");
+        await openHome(page);
+        await startDiagnosis(page);
+        await completeMetalOverview(page);
+        await clickNext(page);
+        await expect(page.getByRole("heading", { name: "事業部門" })).toBeVisible();
+        for (const name of ["工数を見積もり、納期を回答する", "設備・作業を割り当てる"]) {
+          await page.getByRole("button", { name: `${name}、未回答` }).click();
+          await page.getByLabel("回答の選択").selectOption("わからない・特になし");
+        }
+        await openRecordTask(page);
+        await page.getByRole("radio", { name: "ない" }).check();
+        await page.getByRole("button", { name: /^加工方法を決定する、/ }).click();
+        await expect(page.getByText(/質問を表示できませんでした/)).toBeVisible();
+        return measureLayout(page);
       }),
   );
 });

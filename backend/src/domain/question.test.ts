@@ -56,7 +56,7 @@ describe("[本体:事業内容入力:事業部門]質問の生成", () => {
     () => {
       const drafts = [B_QUALITY, A_QUICK, B_QUICK, A_QUALITY];
 
-      const questions = resolveGeneratedQuestions([PROCESS_A, PROCESS_B], STRENGTHS, drafts);
+      const { questions } = resolveGeneratedQuestions([PROCESS_A, PROCESS_B], STRENGTHS, drafts);
 
       expect(questions.map((question) => question.question)).toEqual([
         A_QUICK.question,
@@ -81,7 +81,7 @@ describe("[本体:事業内容入力:事業部門]質問の生成", () => {
     () => {
       const drafts = [B_QUALITY, A_QUICK, B_QUICK, A_QUALITY];
 
-      const questions = resolveGeneratedQuestions([PROCESS_A, PROCESS_B], STRENGTHS, drafts);
+      const { questions } = resolveGeneratedQuestions([PROCESS_A, PROCESS_B], STRENGTHS, drafts);
 
       expect(Object.fromEntries(questions.map((question) => [question.question, question.strength]))).toEqual({
         [A_QUICK.question]: "対応が早い",
@@ -92,14 +92,57 @@ describe("[本体:事業内容入力:事業部門]質問の生成", () => {
     },
   );
 
-  const invalidQuestionCases = [
+  const WITHOUT_PACKING_QUALITY = generateWith(
+    "固有プロセス 2 件と強み 2 件の全 4 通りのうち、固有プロセス『梱包する』と強み『品質が高い』の質問が無い、AI の質問 3 件",
+  );
+
+  defineCase(
     {
-      when: generateWith("固有プロセス 2 件と強み 2 件の全 4 通りのうち、1 通りが無い AI の質問 3 件"),
-      viewpoints: ["件数・有無"],
-      expected: "AI の質問に、質問が無い固有プロセスと強みの組があることを示すエラーになる",
-      message: "プロセスと強みの組の質問が無い",
-      drafts: [A_QUICK, A_QUALITY, B_QUICK],
+      種別: "単体テスト",
+      正常異常: "異常系",
+      観点: ["件数・有無"],
+      steps: [
+        {
+          When: [WITHOUT_PACKING_QUALITY],
+          Then: "質問は、固有プロセス『接客する』の強み『対応が早い』、固有プロセス『接客する』の強み『品質が高い』、固有プロセス『梱包する』の強み『対応が早い』の順に 3 件になる",
+        },
+      ],
     },
+    () => {
+      const { questions } = resolveGeneratedQuestions([PROCESS_A, PROCESS_B], STRENGTHS, [A_QUICK, A_QUALITY, B_QUICK]);
+
+      expect(questions.map((question) => question.question)).toEqual([
+        A_QUICK.question,
+        A_QUALITY.question,
+        B_QUICK.question,
+      ]);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "単体テスト",
+      正常異常: "異常系",
+      観点: ["件数・有無"],
+      steps: [
+        {
+          When: [WITHOUT_PACKING_QUALITY],
+          Then: "質問を作れなかった組は、固有プロセス『梱包する』と強み『品質が高い』の 1 組になる",
+        },
+      ],
+    },
+    () => {
+      const { missingPairs } = resolveGeneratedQuestions([PROCESS_A, PROCESS_B], STRENGTHS, [
+        A_QUICK,
+        A_QUALITY,
+        B_QUICK,
+      ]);
+
+      expect(missingPairs).toEqual([{ processId: PROCESS_B.id, strengthIndex: 1 }]);
+    },
+  );
+
+  const invalidQuestionCases = [
     {
       when: generateWith("全 4 通りに、固有プロセス『接客する』と強み『対応が早い』の質問を重ねた、AI の質問 5 件"),
       viewpoints: [],

@@ -16,7 +16,7 @@ import {
   listEnteredStrengths,
 } from "../domain/draft";
 import type { SelectedTasks } from "../domain/progress";
-import { findQuestion } from "../domain/questions";
+import { listQuestionsForStrengths } from "../domain/questions";
 import { toWorkload } from "../domain/workload";
 import { assertNever } from "../utils/assertNever";
 
@@ -34,16 +34,16 @@ function toIssue(issue: IssueDraft): Issue {
 }
 
 function buildStrengthAnswers(draft: InputDraft, processId: string): readonly StrengthAnswer[] {
-  return listEnteredStrengths(draft).map((strength) => {
-    const question = findQuestion(draft.questions, processId, strength);
-    if (!question) throw new Error(`質問が生成されていません: ${processId}`);
-    const answer = getStrengthAnswer(draft, processId, strength);
-    return {
-      strength,
-      question: question.question,
-      answer: answer.mode === "unknown" ? { kind: "unknown" } : { kind: "text", text: answer.text.trim() },
-    };
-  });
+  return listQuestionsForStrengths(draft.questions, processId, listEnteredStrengths(draft)).map(
+    ({ strength, question }) => {
+      const answer = getStrengthAnswer(draft, processId, strength);
+      return {
+        strength,
+        question,
+        answer: answer.mode === "unknown" ? { kind: "unknown" } : { kind: "text", text: answer.text.trim() },
+      };
+    },
+  );
 }
 
 /** 質問生成 API のリクエスト。 */

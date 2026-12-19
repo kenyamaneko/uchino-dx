@@ -42,3 +42,15 @@ export function findQuestion(
 ): GeneratedQuestion | undefined {
   return questions.find((question) => question.processId === processId && question.strength === strength);
 }
+
+/** 固有プロセスについて、強みごとの質問。質問が無い強みは含めない。強みの並びは保つ。 */
+export function listQuestionsForStrengths(
+  questions: readonly GeneratedQuestion[],
+  processId: string,
+  strengths: readonly string[],
+): readonly GeneratedQuestion[] {
+  return strengths.flatMap((strength) => {
+    const question = findQuestion(questions, processId, strength);
+    return question ? [question] : [];
+  });
+}

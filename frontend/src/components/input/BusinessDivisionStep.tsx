@@ -20,8 +20,10 @@ function buildProgressText(completed: number, total: number): string {
   return `${completed} / ${total} 件完了`;
 }
 
-const QUESTION_UNAVAILABLE_MESSAGE =
-  "この質問を表示できません。「← 戻る」で事業概要に戻り、もう一度「次へ →」を押してください。";
+/** 質問を作れなかった強みの案内。 */
+function buildQuestionUnavailableMessage(strength: string): string {
+  return `強み「${strength}」の質問を表示できませんでした。この強みへの回答は不要です。診断には、回答できた質問だけを使います。`;
+}
 
 const ANSWER_MODE_LABELS: Record<StrengthAnswerDraft["mode"], string> = {
   text: "自由記述で回答",
@@ -45,8 +47,8 @@ function StrengthQuestions(props: {
         const question = findQuestion(draft.questions, process.id, strength);
         if (!question) {
           return (
-            <StatusMessage key={strength} tone="error">
-              {QUESTION_UNAVAILABLE_MESSAGE}
+            <StatusMessage key={strength} tone="info">
+              {buildQuestionUnavailableMessage(strength)}
             </StatusMessage>
           );
         }
