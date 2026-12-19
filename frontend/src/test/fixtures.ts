@@ -1,5 +1,6 @@
 import type {
   BusinessChoicesResponse,
+  DailyLimitStatusResponse,
   DiagnoseResponse,
   DiagnosisInputResponse,
   GenerateQuestionsResponse,
@@ -131,6 +132,9 @@ export const bakeryDiagnosisInputFixture: DiagnosisInputResponse = {
     },
   ],
 };
+
+/** 利用上限に達していない、利用上限の確認の応答。 */
+export const dailyLimitStatusFixture: DailyLimitStatusResponse = { hasReachedDailyLimit: false };
 
 export const indirectTasksFixture: IndirectTasksResponse = {
   indirectTasks: [

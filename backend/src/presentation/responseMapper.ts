@@ -1,6 +1,8 @@
-import type { DiagnoseResponse, Proposal as ProposalResponse } from "@uchino-dx/api-contract";
+import type { DailyLimitStatusResponse, DiagnoseResponse, Proposal as ProposalResponse } from "@uchino-dx/api-contract";
 import type { DiagnosisResult, LaborSavingResult } from "../domain/diagnosisResult";
 import type { Proposal } from "../domain/investmentProposal";
+import type { DailyLimitStatus } from "../usecase/getDailyLimitStatus";
+import { ERROR_MESSAGES, toDailyLimitReachedCode } from "./errorResponse";
 
 function toLaborSavingFields(result: LaborSavingResult) {
   return {
@@ -47,4 +49,11 @@ export function toDiagnoseResponse(result: DiagnosisResult): DiagnoseResponse {
     utilizationIdeas: result.utilizationIdeas,
     hasExcludedCandidatesOrIdeas: result.hasExcludedCandidatesOrIdeas,
   };
+}
+
+/** 利用上限の確認の結果を、利用上限の確認 API の応答に変換する。 */
+export function toDailyLimitStatusResponse(status: DailyLimitStatus): DailyLimitStatusResponse {
+  if (!status.hasReachedDailyLimit) return { hasReachedDailyLimit: false };
+  const code = toDailyLimitReachedCode(status.scope);
+  return { hasReachedDailyLimit: true, code, message: ERROR_MESSAGES[code] };
 }

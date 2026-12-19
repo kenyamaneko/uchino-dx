@@ -31,6 +31,7 @@ const AI_OUTPUT_INVALID_MESSAGE = "AIの回答を確認できませんでした�
 const INTERNAL_ERROR_MESSAGE = "処理に失敗しました。時間をおいて、もう一度お試しください";
 const CLIENT_LIMIT_MESSAGE = "この環境からの本日の利用回数が上限に達しました。明日以降にお試しください";
 const GLOBAL_LIMIT_MESSAGE = "本日の診断の受付は上限に達しました。明日以降にお試しください";
+const DAILY_LIMIT_STATUS_ERROR_MESSAGE = "診断に必要な情報を取得できませんでした。時間をおいて再度お試しください";
 const MISSING_QUESTION_PAIRS_LOG_MESSAGE = "AI が質問を作れなかった固有プロセスと強みの組がある";
 
 const QUESTION = "接客のプロセスで、どんな工夫をしていますか";
@@ -75,6 +76,7 @@ beforeEach(() => {
     generateQuestions: harness.generateQuestions,
     readProcessLinks: harness.readProcessLinks,
     diagnose: harness.diagnose,
+    getDailyLimitStatus: harness.getDailyLimitStatus,
   });
   errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
   warnLog = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -1896,6 +1898,250 @@ describe("[本体:診断の利用上限]AI を呼ぶ操作の回数の上限", (
 
       harness.clock.current = new FixedClock(new Date("2026-12-11T15:00:00.000Z"));
       const response = await postDiagnosisFrom("203.0.113.1");
+
+      expect(response.status).toBe(200);
+    },
+  );
+});
+
+const DAILY_LIMIT_STATUS_PATH = "/api/daily-limit-status";
+const DIAGNOSIS_CALL_WHEN = `同じ接続元から、診断 API に、${SHOP_AND_STRENGTH}を指定して呼び出す`;
+const REACHED_NOTHING = "その日の AI を呼ぶ操作の回数が、全体の利用上限にも接続元ごとの利用上限にも達していないとき";
+const REACHED_GLOBAL_ONLY = "その日の AI を呼ぶ操作の回数が、全体の利用上限にだけ達しているとき";
+const REACHED_CLIENT_ONLY = "その日の AI を呼ぶ操作の回数が、接続元ごとの利用上限にだけ達しているとき";
+const NEXT_DAY_INSTANT = new Date("2026-12-12T10:00:00.000Z");
+
+function getDailyLimitStatus(headers: Record<string, string> = { "cf-connecting-ip": CLIENT_ADDRESS }) {
+  return app.request(DAILY_LIMIT_STATUS_PATH, { headers });
+}
+
+async function reachGlobalLimitOnly() {
+  for (const clientAddress of ["203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4", "203.0.113.5"]) {
+    await postDiagnosisFrom(clientAddress);
+  }
+}
+
+async function reachClientLimitOnly() {
+  await postDiagnosisFrom(CLIENT_ADDRESS);
+  await postDiagnosisFrom(CLIENT_ADDRESS);
+}
+
+function moveToNextDay() {
+  harness.clock.current = new FixedClock(NEXT_DAY_INSTANT);
+}
+
+describe("[本体:診断の利用上限]利用上限の確認", () => {
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "正常系",
+      steps: [
+        {
+          Given: REACHED_NOTHING,
+          When: ["利用上限の確認 API を呼び出す"],
+          Then: "上限に達していないことを示す応答が返る",
+        },
+      ],
+    },
+    async () => {
+      const response = await getDailyLimitStatus();
+
+      expect(await response.json()).toEqual({ hasReachedDailyLimit: false });
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["回復確認"],
+      steps: [
+        {
+          Given: REACHED_GLOBAL_ONLY,
+          When: ["利用上限の確認 API を呼び出す"],
+          Then: "全体の利用上限に達したことを示す応答が返る",
+        },
+        {
+          When: ["日付が日本時間 2026-12-12 になるまで待つ", "利用上限の確認 API を呼び出す"],
+          Then: "上限に達していないことを示す応答が返る",
+        },
+      ],
+    },
+    async () => {
+      await reachGlobalLimitOnly();
+      const reached = await getDailyLimitStatus();
+      expect(await reached.json()).toMatchObject({
+        hasReachedDailyLimit: true,
+        code: "global_daily_limit_reached",
+      });
+
+      moveToNextDay();
+      const recovered = await getDailyLimitStatus();
+
+      expect(await recovered.json()).toEqual({ hasReachedDailyLimit: false });
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      steps: [
+        {
+          Given: REACHED_GLOBAL_ONLY,
+          When: ["利用上限の確認 API を呼び出す"],
+          Then: `応答のメッセージは、『${GLOBAL_LIMIT_MESSAGE}』になる`,
+        },
+      ],
+    },
+    async () => {
+      await reachGlobalLimitOnly();
+
+      const response = await getDailyLimitStatus();
+
+      expect(await response.json()).toMatchObject({ message: GLOBAL_LIMIT_MESSAGE });
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      steps: [
+        {
+          Given: REACHED_GLOBAL_ONLY,
+          When: ["利用上限の確認 API を呼び出す"],
+          Then: "応答のステータスは 200 になる",
+        },
+      ],
+    },
+    async () => {
+      await reachGlobalLimitOnly();
+
+      const response = await getDailyLimitStatus();
+
+      expect(response.status).toBe(200);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["回復確認"],
+      steps: [
+        {
+          Given: REACHED_CLIENT_ONLY,
+          When: ["利用上限の確認 API を呼び出す"],
+          Then: "接続元ごとの利用上限に達したことを示す応答が返る",
+        },
+        {
+          When: ["日付が日本時間 2026-12-12 になるまで待つ", "利用上限の確認 API を呼び出す"],
+          Then: "上限に達していないことを示す応答が返る",
+        },
+      ],
+    },
+    async () => {
+      await reachClientLimitOnly();
+      const reached = await getDailyLimitStatus();
+      expect(await reached.json()).toMatchObject({
+        hasReachedDailyLimit: true,
+        code: "client_daily_limit_reached",
+      });
+
+      moveToNextDay();
+      const recovered = await getDailyLimitStatus();
+
+      expect(await recovered.json()).toEqual({ hasReachedDailyLimit: false });
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      steps: [
+        {
+          Given: REACHED_CLIENT_ONLY,
+          When: ["利用上限の確認 API を呼び出す"],
+          Then: `応答のメッセージは、『${CLIENT_LIMIT_MESSAGE}』になる`,
+        },
+      ],
+    },
+    async () => {
+      await reachClientLimitOnly();
+
+      const response = await getDailyLimitStatus();
+
+      expect(await response.json()).toMatchObject({ message: CLIENT_LIMIT_MESSAGE });
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["エッジケース", "回復確認"],
+      steps: [
+        {
+          When: ["接続元のアドレスのヘッダー『cf-connecting-ip』を付けずに、利用上限の確認 API を呼び出す"],
+          Then: "ステータス 500 のエラーが返る",
+        },
+        {
+          When: ["接続元のアドレスのヘッダー『cf-connecting-ip』を付けて、利用上限の確認 API を呼び出す"],
+          Then: "応答のステータスは 200 になる",
+        },
+      ],
+    },
+    async () => {
+      const failed = await getDailyLimitStatus({});
+      expect(failed.status).toBe(500);
+
+      const recovered = await getDailyLimitStatus();
+
+      expect(recovered.status).toBe(200);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "異常系",
+      観点: ["エッジケース"],
+      steps: [
+        {
+          When: ["接続元のアドレスのヘッダー『cf-connecting-ip』を付けずに、利用上限の確認 API を呼び出す"],
+          Then: `エラー『${DAILY_LIMIT_STATUS_ERROR_MESSAGE}』が返る`,
+        },
+      ],
+    },
+    async () => {
+      const response = await getDailyLimitStatus({});
+
+      expect(await response.json()).toMatchObject({ error: { message: DAILY_LIMIT_STATUS_ERROR_MESSAGE } });
+    },
+  );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "正常系",
+      観点: ["境界値"],
+      steps: [
+        {
+          Given: "接続元ごとの利用上限が 2 回のとき",
+          When: [DIAGNOSIS_CALL_WHEN, "同じ接続元から、利用上限の確認 API を 3 回呼び出す", DIAGNOSIS_CALL_WHEN],
+          Then: "最後の診断 API の応答は、ステータス 200 になる",
+        },
+      ],
+    },
+    async () => {
+      await postDiagnosisFrom(CLIENT_ADDRESS);
+      await getDailyLimitStatus();
+      await getDailyLimitStatus();
+      await getDailyLimitStatus();
+
+      const response = await postDiagnosisFrom(CLIENT_ADDRESS);
 
       expect(response.status).toBe(200);
     },

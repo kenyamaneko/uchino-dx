@@ -7,6 +7,7 @@ export const API_PATHS = {
   questions: `${API_PATH_PREFIX}/questions`,
   diagnoses: `${API_PATH_PREFIX}/diagnoses`,
   processLinks: `${API_PATH_PREFIX}/process-links`,
+  dailyLimitStatus: `${API_PATH_PREFIX}/daily-limit-status`,
 } as const;
 
 export const API_PATH_PATTERN = `${API_PATH_PREFIX}/*`;

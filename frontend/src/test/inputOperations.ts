@@ -4,7 +4,9 @@ import { expect } from "vitest";
 
 /** ホーム画面で、診断を始める。 */
 export async function startDiagnosis(user: UserEvent): Promise<void> {
-  await user.click(screen.getByRole("button", { name: "診断を始める" }));
+  const startButton = screen.getByRole("button", { name: "診断を始める" });
+  await waitFor(() => expect(startButton).toHaveProperty("disabled", false));
+  await user.click(startButton);
 }
 
 /** 入力画面で、次のステップへ進む。 */

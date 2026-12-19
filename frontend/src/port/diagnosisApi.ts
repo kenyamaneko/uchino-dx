@@ -1,5 +1,6 @@
 import type {
   BusinessChoicesResponse,
+  DailyLimitStatusResponse,
   DiagnoseResponse,
   DiagnosisInputResponse,
   GeneratedQuestion,
@@ -20,4 +21,6 @@ export interface DiagnosisApi {
   ): Promise<readonly GeneratedQuestion[]>;
   diagnose(draft: InputDraft, tasks: SelectedTasks): Promise<DiagnoseResponse>;
   readProcessLinks(draft: InputDraft, tasks: SelectedTasks): Promise<readonly ProcessLink[]>;
+  /** AI を呼ぶ操作を、いま1回行えるかを確かめる。操作の回数は増えない。 */
+  getDailyLimitStatus(): Promise<DailyLimitStatusResponse>;
 }

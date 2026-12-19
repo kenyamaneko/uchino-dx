@@ -1,15 +1,4 @@
-import type { DailyLimitScope } from "../domain/errors";
-
-/** 1日あたりの、AI を呼ぶ操作の回数の上限。 */
-export type DailyAiOperationLimits = {
-  readonly total: number;
-  readonly perClient: number;
-};
-
-/** 操作の回数を数えた結果。上限に達したときは、どの範囲の上限かを持つ。 */
-export type AiUsageDecision =
-  | { readonly isAllowed: true }
-  | { readonly isAllowed: false; readonly reachedScope: DailyLimitScope };
+import type { AiUsageDecision, DailyAiOperationLimits } from "../domain/dailyLimit";
 
 /**
  * AI を呼ぶ操作（質問生成・診断送信・プロセスのつながりの読み取り）の1日あたりの回数を、全体と接続元ごとに数える。
@@ -21,4 +10,13 @@ export interface AiUsageCounter {
    * @param day 日付（日本時間、YYYY-MM-DD）。
    */
   consumeAiOperation(day: string, clientAddress: string, limits: DailyAiOperationLimits): Promise<AiUsageDecision>;
+}
+
+/** AI を呼ぶ操作を、回数を増やさずに、いま1回行えるかを確かめる。 */
+export interface AiUsageLimitChecker {
+  /**
+   * 操作を1回行えるかを、数えずに確かめる。判定は、AiUsageCounter が操作を数えるときと同じ。
+   * @param day 日付（日本時間、YYYY-MM-DD）。
+   */
+  checkAiOperationLimit(day: string, clientAddress: string, limits: DailyAiOperationLimits): Promise<AiUsageDecision>;
 }

@@ -3,6 +3,7 @@ import {
   type ApiErrorResponse,
   type BusinessChoicesResponse,
   buildDiagnosisInputPath,
+  type DailyLimitStatusResponse,
   type DiagnoseResponse,
   type DiagnosisInputResponse,
   type GenerateQuestionsResponse,
@@ -62,5 +63,6 @@ export function createHttpDiagnosisApi(): DiagnosisApi {
       const request = buildReadProcessLinksRequest(draft, tasks);
       return (await sendRequest<ReadProcessLinksResponse>(API_PATHS.processLinks, buildPostInit(request))).links;
     },
+    getDailyLimitStatus: () => sendRequest<DailyLimitStatusResponse>(API_PATHS.dailyLimitStatus),
   };
 }

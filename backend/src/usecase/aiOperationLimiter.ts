@@ -1,6 +1,7 @@
+import type { DailyAiOperationLimits } from "../domain/dailyLimit";
 import { DailyLimitReachedError } from "../domain/errors";
 import { toUsageDay } from "../domain/usageDay";
-import type { AiUsageCounter, DailyAiOperationLimits } from "../port/aiUsageCounter";
+import type { AiUsageCounter } from "../port/aiUsageCounter";
 import type { Clock } from "../port/clock";
 
 /** AI を呼ぶ操作を1回数える。AI を呼ぶ前に呼び、上限に達しているときは DailyLimitReachedError にして、AI を呼ばせない。 */

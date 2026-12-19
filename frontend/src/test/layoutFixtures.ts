@@ -6,6 +6,7 @@ import {
   bakeryDiagnosisInputFixture,
   buildQuestionsFixture,
   businessChoicesFixture,
+  dailyLimitStatusFixture,
   diagnoseResponseFixture,
   HOUSE_BUSINESS_ID,
   houseDiagnosisInputFixture,
@@ -43,6 +44,7 @@ export async function mockApi(page: Page, options: MockApiOptions = {}): Promise
     const { pathname } = new URL(request.url());
     if (pathname === API_PATHS.businessChoices) return route.fulfill({ json: businessChoicesFixture });
     if (pathname === API_PATHS.indirectTasks) return route.fulfill({ json: indirectTasksFixture });
+    if (pathname === API_PATHS.dailyLimitStatus) return route.fulfill({ json: dailyLimitStatusFixture });
     if (pathname === API_PATHS.questions) {
       const { strengths } = request.postDataJSON() as { strengths: string[] };
       return route.fulfill({ json: buildQuestionsFixture(strengths[0] ?? "") });

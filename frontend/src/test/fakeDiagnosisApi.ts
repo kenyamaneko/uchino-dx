@@ -12,6 +12,7 @@ export function createFakeDiagnosisApi(overrides: Partial<DiagnosisApi>): Diagno
     generateQuestions: createUnexpectedCallHandler("generateQuestions"),
     diagnose: createUnexpectedCallHandler("diagnose"),
     readProcessLinks: createUnexpectedCallHandler("readProcessLinks"),
+    getDailyLimitStatus: createUnexpectedCallHandler("getDailyLimitStatus"),
     ...overrides,
   };
 }

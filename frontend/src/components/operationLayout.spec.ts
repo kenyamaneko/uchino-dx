@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { globalDailyLimitReachedFixture } from "../test/dailyLimitFixtures";
 import type { Viewpoint } from "../test/defineCase";
 import {
   ANSWER_INDIRECT_TASKS_AS_NO_ISSUE,
@@ -16,7 +17,13 @@ import { buildDiagnoseResponseWithoutProposals } from "../test/fixtures";
 import { defineLayoutCase } from "../test/layoutCase";
 import { findElementsOutsideViewportWidth, findOverlappingElements } from "../test/layoutChecks";
 import { CONTROL_SELECTOR, mockApi, seedRawSession } from "../test/layoutFixtures";
-import { omitQuestionOf } from "../test/layoutHomeOperations";
+import {
+  failDailyLimitStatus,
+  holdDailyLimitStatus,
+  omitQuestionOf,
+  respondToDailyLimitStatusWith,
+  waitForDailyLimitStatusCheck,
+} from "../test/layoutHomeOperations";
 import {
   answerIndirectTasksAsNoIssue,
   clickNext,
@@ -31,6 +38,7 @@ import {
   startDiagnosis,
   submitDiagnosis,
 } from "../test/layoutOperations";
+import { WAIT_FOR_DAILY_LIMIT_STATUS } from "../test/privacyPolicyOperations";
 
 const MAIN_SCREEN = { width: 1280, height: 800 } as const;
 const WIDTH = `画面の幅が${MAIN_SCREEN.width}px`;
@@ -370,6 +378,68 @@ test.describe("[本体:画面構成:レイアウト]パソコンの幅での操�
         return measureLayout(page, RESULT_SELECTOR);
       }),
   );
+
+  const OPEN_HOME_AND_WAIT = [OPEN_HOME, WAIT_FOR_DAILY_LIMIT_STATUS] as const;
+
+  defineNoLayoutBreakCases(
+    {
+      given: `${WIDTH}で、診断の受付状況の確認に、時間がかかっているとき`,
+      when: [OPEN_HOME],
+      subject: "ホーム画面",
+      outcome: "正常系",
+    },
+    (page) =>
+      measureOnce("home-status-checking", async () => {
+        await mockApi(page);
+        const check = await holdDailyLimitStatus(page);
+        await openHome(page);
+        await expect(page.getByText(/確認しています/)).toBeVisible();
+        const layout = await measureLayout(page);
+        check.release();
+        await waitForDailyLimitStatusCheck(page);
+        return layout;
+      }),
+  );
+
+  const homeStatusCases = [
+    {
+      given: `${WIDTH}で、診断の受付状況を確認できないとき`,
+      outcome: "異常系",
+      viewpoints: ["外部依存の失敗"] as const,
+      measurementKey: "home-status-unavailable",
+      prepareStatus: (page: Page) => failDailyLimitStatus(page),
+      noticePattern: /確認できませんでした/,
+    },
+    {
+      given: `${WIDTH}で、その日の AI を呼ぶ操作の回数が、全体の利用上限にだけ達しているとき`,
+      outcome: "異常系",
+      viewpoints: undefined,
+      measurementKey: "home-status-limit-reached",
+      prepareStatus: (page: Page) => respondToDailyLimitStatusWith(page, globalDailyLimitReachedFixture),
+      noticePattern: /診断の受付は上限に達しました/,
+    },
+  ] as const;
+
+  for (const row of homeStatusCases) {
+    defineNoLayoutBreakCases(
+      {
+        given: row.given,
+        when: OPEN_HOME_AND_WAIT,
+        subject: "ホーム画面",
+        outcome: row.outcome,
+        viewpoints: row.viewpoints,
+      },
+      (page) =>
+        measureOnce(row.measurementKey, async () => {
+          await mockApi(page);
+          await row.prepareStatus(page);
+          await openHome(page);
+          await waitForDailyLimitStatusCheck(page);
+          await expect(page.getByText(row.noticePattern)).toBeVisible();
+          return measureLayout(page);
+        }),
+    );
+  }
 
   defineNoLayoutBreakCases(
     {

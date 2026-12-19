@@ -78,6 +78,7 @@ beforeEach(() => {
     generateQuestions: diagnosisHarness.generateQuestions,
     readProcessLinks: diagnosisHarness.readProcessLinks,
     diagnose: diagnosisHarness.diagnose,
+    getDailyLimitStatus: diagnosisHarness.getDailyLimitStatus,
   });
   errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
 });

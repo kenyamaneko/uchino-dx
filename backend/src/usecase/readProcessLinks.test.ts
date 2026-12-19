@@ -150,10 +150,10 @@ describe("[本体:IT導入提案:診断の実行]プロセスのつながりの�
     {
       種別: "単体テスト",
       正常異常: "異常系",
-      観点: ["境界値", "外部依存の失敗"],
+      観点: ["境界値"],
       steps: [
         {
-          Given: "AI を呼ぶ操作の回数が、全体の利用上限に達していて、プロセスのつながりの AI を呼び出せないとき",
+          Given: "その日の AI を呼ぶ操作の回数が、全体の利用上限に達しているとき",
           When: [
             "価値創出の固有プロセス『接客する』と省力化の固有プロセス『経理処理をする』を回答として指定して、プロセスのつながりを読み取る",
           ],
@@ -163,7 +163,6 @@ describe("[本体:IT導入提案:診断の実行]プロセスのつながりの�
     },
     async () => {
       harness.consumeAiOperation.failure = new DailyLimitReachedError("total");
-      harness.processLinkReader.failure = new AiUnavailableError("呼び出してはいけない");
 
       const attempt = readProcessLinks({
         businessId: MASTER_IDS.business,
@@ -173,6 +172,90 @@ describe("[本体:IT導入提案:診断の実行]プロセスのつながりの�
 
       await expect(attempt).rejects.toThrow(DailyLimitReachedError);
       await expect(attempt).rejects.toMatchObject({ scope: "total" });
+    },
+  );
+
+  const NO_ANSWERS_WHEN =
+    "価値創出の固有プロセスの回答も省力化の固有プロセスの回答も指定せず、プロセスのつながりを読み取る";
+  const GLOBAL_LIMIT_REACHED = "その日の AI を呼ぶ操作の回数が、全体の利用上限に達しているとき";
+
+  defineCase(
+    {
+      種別: "単体テスト",
+      正常異常: "正常系",
+      観点: ["件数・有無"],
+      steps: [
+        {
+          Given: "AI が、起点が固有プロセス『接客する』、終点が固有プロセス『経理処理をする』のつながりを 1 組返すとき",
+          When: [NO_ANSWERS_WHEN],
+          Then: "つながりが 1 組も返らない",
+        },
+      ],
+    },
+    async () => {
+      harness.processLinkReader.links = [
+        { fromProcessId: MASTER_IDS.serviceProcess, toProcessId: MASTER_IDS.accountingProcess },
+      ];
+
+      const links = await readProcessLinks({
+        businessId: MASTER_IDS.business,
+        valueCreationProcesses: [],
+        laborSavingProcesses: [],
+      });
+
+      expect(links).toEqual([]);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "単体テスト",
+      正常異常: "異常系",
+      観点: ["件数・有無"],
+      steps: [
+        {
+          Given: GLOBAL_LIMIT_REACHED,
+          When: [NO_ANSWERS_WHEN],
+          Then: "つながりが 1 組も返らない",
+        },
+      ],
+    },
+    async () => {
+      harness.consumeAiOperation.failure = new DailyLimitReachedError("total");
+
+      const links = await readProcessLinks({
+        businessId: MASTER_IDS.business,
+        valueCreationProcesses: [],
+        laborSavingProcesses: [],
+      });
+
+      expect(links).toEqual([]);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "単体テスト",
+      正常異常: "異常系",
+      観点: ["境界値", "件数・有無"],
+      steps: [
+        {
+          Given: GLOBAL_LIMIT_REACHED,
+          When: ["価値創出の固有プロセス『接客する』だけを回答として指定して、プロセスのつながりを読み取る"],
+          Then: "つながりが 1 組も返らない",
+        },
+      ],
+    },
+    async () => {
+      harness.consumeAiOperation.failure = new DailyLimitReachedError("total");
+
+      const links = await readProcessLinks({
+        businessId: MASTER_IDS.business,
+        valueCreationProcesses: [createValueCreationAnswer(MASTER_IDS.serviceProcess)],
+        laborSavingProcesses: [],
+      });
+
+      expect(links).toEqual([]);
     },
   );
 });

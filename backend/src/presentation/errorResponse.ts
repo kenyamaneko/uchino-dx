@@ -1,6 +1,13 @@
-import { API_ERROR_STATUS, type ApiErrorCode, type ApiErrorResponse, type InvalidField } from "@uchino-dx/api-contract";
+import {
+  API_ERROR_STATUS,
+  type ApiErrorCode,
+  type ApiErrorResponse,
+  type DailyLimitReachedCode,
+  type InvalidField,
+} from "@uchino-dx/api-contract";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { DailyLimitScope } from "../domain/errors";
 
 /** リクエストの形や値が誤っているときのエラー。 */
 export class InvalidRequestError extends Error {
@@ -20,6 +27,11 @@ export const ERROR_MESSAGES = {
   ai_output_invalid: "AIの回答を確認できませんでした。入力内容は残っています。もう一度お試しください",
   internal_error: "処理に失敗しました。時間をおいて、もう一度お試しください",
 } as const satisfies Record<ApiErrorCode, string>;
+
+/** 利用上限の範囲を、エラーコードにする。 */
+export function toDailyLimitReachedCode(scope: DailyLimitScope): DailyLimitReachedCode {
+  return scope === "total" ? "global_daily_limit_reached" : "client_daily_limit_reached";
+}
 
 /** エラー応答を返す。 */
 export function respondWithError(

@@ -1,10 +1,11 @@
 import type { ProcessCoreness } from "../domain/coreness";
+import { type AiUsageDecision, type DailyAiOperationLimits, judgeDailyLimit } from "../domain/dailyLimit";
 import type { DailyLimitReachedError } from "../domain/errors";
 import type { IndirectTaskAnalysisDraft, IndirectTaskAnalysisRequest } from "../domain/indirectTaskAnalysis";
 import type { InvestmentProposalRequest, InvestmentProposalTextDraft } from "../domain/investmentProposal";
 import type { ProcessLink } from "../domain/processLink";
 import type { QuestionDraft } from "../domain/question";
-import type { AiUsageCounter, AiUsageDecision, DailyAiOperationLimits } from "../port/aiUsageCounter";
+import type { AiUsageCounter, AiUsageLimitChecker } from "../port/aiUsageCounter";
 import type { Clock } from "../port/clock";
 import type { CorenessScorer, CorenessScoringRequest } from "../port/corenessScorer";
 import type { IndirectTaskAnalyzer } from "../port/indirectTaskAnalyzer";
@@ -99,8 +100,15 @@ export class FixedClock implements Clock {
 }
 
 /** 日ごと・接続元ごとの件数をメモリ上で数える、AI を呼ぶ操作の回数のカウンタの代わり。 */
-export class InMemoryAiUsageCounter implements AiUsageCounter {
+export class InMemoryAiUsageCounter implements AiUsageCounter, AiUsageLimitChecker {
   private readonly counts = new Map<string, number>();
+
+  private judgeAiOperation(totalKey: string, clientKey: string, limits: DailyAiOperationLimits): AiUsageDecision {
+    return judgeDailyLimit(
+      { total: this.counts.get(totalKey) ?? 0, perClient: this.counts.get(clientKey) ?? 0 },
+      limits,
+    );
+  }
 
   async consumeAiOperation(
     day: string,
@@ -109,11 +117,19 @@ export class InMemoryAiUsageCounter implements AiUsageCounter {
   ): Promise<AiUsageDecision> {
     const totalKey = `${day}:total`;
     const clientKey = `${day}:client:${clientAddress}`;
-    if ((this.counts.get(totalKey) ?? 0) >= limits.total) return { isAllowed: false, reachedScope: "total" };
-    if ((this.counts.get(clientKey) ?? 0) >= limits.perClient) return { isAllowed: false, reachedScope: "client" };
+    const decision = this.judgeAiOperation(totalKey, clientKey, limits);
+    if (!decision.isAllowed) return decision;
     this.counts.set(totalKey, (this.counts.get(totalKey) ?? 0) + 1);
     this.counts.set(clientKey, (this.counts.get(clientKey) ?? 0) + 1);
-    return { isAllowed: true };
+    return decision;
+  }
+
+  async checkAiOperationLimit(
+    day: string,
+    clientAddress: string,
+    limits: DailyAiOperationLimits,
+  ): Promise<AiUsageDecision> {
+    return this.judgeAiOperation(`${day}:total`, `${day}:client:${clientAddress}`, limits);
   }
 }
 

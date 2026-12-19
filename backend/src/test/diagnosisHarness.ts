@@ -5,6 +5,7 @@ import type { IndirectTask } from "../domain/indirectTask";
 import { type ConsumeAiOperation, createConsumeAiOperation } from "../usecase/aiOperationLimiter";
 import { createDiagnose } from "../usecase/diagnose";
 import { createGenerateQuestions } from "../usecase/generateQuestions";
+import { createGetDailyLimitStatus } from "../usecase/getDailyLimitStatus";
 import { createReadProcessLinks } from "../usecase/readProcessLinks";
 import { createSystemizationWithSystemPercent, createWorkload } from "./answerFixtures";
 import {
@@ -167,12 +168,19 @@ export function createDiagnosisHarness() {
 /** 診断のテストで使う、診断マスターと、AI・カウンタの代わりと、実物の上限の確認で組み立てた操作。 */
 export function createLimitedDiagnosisHarness() {
   const clock = { current: new FixedClock(FIXED_NOW) };
+  const usageCounter = new InMemoryAiUsageCounter();
+  const currentClock = { getCurrentTime: () => clock.current.getCurrentTime() };
   const consumeAiOperation = createConsumeAiOperation({
-    usageCounter: new InMemoryAiUsageCounter(),
-    clock: { getCurrentTime: () => clock.current.getCurrentTime() },
+    usageCounter,
+    clock: currentClock,
     dailyLimits: TEST_DAILY_LIMITS,
   });
-  return { ...createHarness(consumeAiOperation), clock };
+  const getDailyLimitStatus = createGetDailyLimitStatus({
+    usageLimitChecker: usageCounter,
+    clock: currentClock,
+    dailyLimits: TEST_DAILY_LIMITS,
+  });
+  return { ...createHarness(consumeAiOperation), clock, getDailyLimitStatus };
 }
 
 /** 回答したプロセスが少ない、基本の診断の送信内容。攻め・守りの対象にならない回答で始める。 */

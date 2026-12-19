@@ -282,6 +282,172 @@ describe("[本体:診断の利用上限]AI を呼ぶ操作の回数の記録", (
       expect((await readStoredRows()).map((row) => row.count)).toEqual([1, 1]);
     },
   );
+
+  const COUNT_TWO_TODAY_AND_ONE_TOMORROW = [
+    describeOperation(CLIENT),
+    describeOperation(CLIENT),
+    describeOperation(CLIENT, TOMORROW),
+    READ_STORED,
+  ] as [string, ...string[]];
+
+  async function countTwoTodayAndOneTomorrow() {
+    await counter.consumeAiOperation(TODAY, CLIENT, LIMITS);
+    await counter.consumeAiOperation(TODAY, CLIENT, LIMITS);
+    await counter.consumeAiOperation(TOMORROW, CLIENT, LIMITS);
+  }
+
+  defineCase(
+    {
+      種別: "インフラ結合テスト",
+      正常異常: "正常系",
+      steps: [
+        {
+          Given: PER_CLIENT_2,
+          When: COUNT_TWO_TODAY_AND_ONE_TOMORROW,
+          Then: `日付『${TODAY}』の保存されている件数は、全体も接続元ごとも 2 になる`,
+        },
+      ],
+    },
+    async () => {
+      await countTwoTodayAndOneTomorrow();
+
+      const todayRows = (await readStoredRows()).filter((row) => row.day === TODAY);
+
+      expect(todayRows.map(({ scope, count }) => ({ scope, count }))).toEqual([
+        { scope: `client:${CLIENT_HASH}`, count: 2 },
+        { scope: "total", count: 2 },
+      ]);
+    },
+  );
+
+  defineCase(
+    {
+      種別: "インフラ結合テスト",
+      正常異常: "正常系",
+      steps: [
+        {
+          Given: PER_CLIENT_2,
+          When: COUNT_TWO_TODAY_AND_ONE_TOMORROW,
+          Then: `日付『${TOMORROW}』の保存されている件数は、全体も接続元ごとも 1 になる`,
+        },
+      ],
+    },
+    async () => {
+      await countTwoTodayAndOneTomorrow();
+
+      const tomorrowRows = (await readStoredRows()).filter((row) => row.day === TOMORROW);
+
+      expect(tomorrowRows.map(({ scope, count }) => ({ scope, count }))).toEqual([
+        { scope: `client:${CLIENT_HASH}`, count: 1 },
+        { scope: "total", count: 1 },
+      ]);
+    },
+  );
+});
+
+describe("[本体:診断の利用上限]利用上限の確認", () => {
+  const describeCheck = (clientAddress: string, day = TODAY) =>
+    `接続元『${clientAddress}』の利用上限を、日付『${day}』で確認する`;
+  const NO_OPERATION_TOMORROW = `日付『${TOMORROW}』の AI を呼ぶ操作の回数が、全体も接続元ごとも 0 回のとき`;
+  const NOT_REACHED = "確認の結果は、上限に達していないことを示す";
+  const TOTAL_3_LIMITS = { total: 3, perClient: 2 };
+
+  defineCase(
+    {
+      種別: "インフラ結合テスト",
+      正常異常: "異常系",
+      観点: ["回復確認"],
+      steps: [
+        {
+          Given: PER_CLIENT_2,
+          When: [describeOperation(CLIENT), describeOperation(CLIENT), describeCheck(CLIENT)],
+          Then: "確認の結果は、接続元ごとの利用上限に達したことを示す",
+        },
+        {
+          Given: NO_OPERATION_TOMORROW,
+          When: [describeCheck(CLIENT, TOMORROW)],
+          Then: NOT_REACHED,
+        },
+      ],
+    },
+    async () => {
+      await counter.consumeAiOperation(TODAY, CLIENT, LIMITS);
+      await counter.consumeAiOperation(TODAY, CLIENT, LIMITS);
+      const reached = await counter.checkAiOperationLimit(TODAY, CLIENT, LIMITS);
+      expect(reached).toEqual({ isAllowed: false, reachedScope: "client" });
+
+      const recovered = await counter.checkAiOperationLimit(TOMORROW, CLIENT, LIMITS);
+
+      expect(recovered).toEqual({ isAllowed: true });
+    },
+  );
+
+  defineCase(
+    {
+      種別: "インフラ結合テスト",
+      正常異常: "異常系",
+      観点: ["回復確認"],
+      steps: [
+        {
+          Given: "全体の利用上限が 3 回のとき",
+          When: [
+            describeOperation("203.0.113.1"),
+            describeOperation("203.0.113.2"),
+            describeOperation("203.0.113.3"),
+            describeCheck("203.0.113.4"),
+          ],
+          Then: "確認の結果は、全体の利用上限に達したことを示す",
+        },
+        {
+          Given: NO_OPERATION_TOMORROW,
+          When: [describeCheck("203.0.113.4", TOMORROW)],
+          Then: NOT_REACHED,
+        },
+      ],
+    },
+    async () => {
+      await counter.consumeAiOperation(TODAY, "203.0.113.1", TOTAL_3_LIMITS);
+      await counter.consumeAiOperation(TODAY, "203.0.113.2", TOTAL_3_LIMITS);
+      await counter.consumeAiOperation(TODAY, "203.0.113.3", TOTAL_3_LIMITS);
+      const reached = await counter.checkAiOperationLimit(TODAY, "203.0.113.4", TOTAL_3_LIMITS);
+      expect(reached).toEqual({ isAllowed: false, reachedScope: "total" });
+
+      const recovered = await counter.checkAiOperationLimit(TOMORROW, "203.0.113.4", TOTAL_3_LIMITS);
+
+      expect(recovered).toEqual({ isAllowed: true });
+    },
+  );
+
+  defineCase(
+    {
+      種別: "インフラ結合テスト",
+      正常異常: "正常系",
+      steps: [
+        {
+          Given: PER_CLIENT_2,
+          When: [
+            describeOperation(CLIENT),
+            describeCheck(CLIENT),
+            describeCheck(CLIENT),
+            describeCheck(CLIENT),
+            READ_STORED,
+          ],
+          Then: "保存されている件数は、全体も接続元ごとも 1 になる",
+        },
+      ],
+    },
+    async () => {
+      await counter.consumeAiOperation(TODAY, CLIENT, LIMITS);
+      await counter.checkAiOperationLimit(TODAY, CLIENT, LIMITS);
+      await counter.checkAiOperationLimit(TODAY, CLIENT, LIMITS);
+      await counter.checkAiOperationLimit(TODAY, CLIENT, LIMITS);
+
+      expect((await readStoredRows()).map(({ scope, count }) => ({ scope, count }))).toEqual([
+        { scope: `client:${CLIENT_HASH}`, count: 1 },
+        { scope: "total", count: 1 },
+      ]);
+    },
+  );
 });
 
 describe("[本体:診断の利用上限]接続元アドレスのハッシュ化", () => {

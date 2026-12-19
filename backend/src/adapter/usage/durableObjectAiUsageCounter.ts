@@ -1,4 +1,5 @@
-import type { AiUsageCounter, AiUsageDecision, DailyAiOperationLimits } from "../../port/aiUsageCounter";
+import type { AiUsageDecision, DailyAiOperationLimits } from "../../domain/dailyLimit";
+import type { AiUsageCounter, AiUsageLimitChecker } from "../../port/aiUsageCounter";
 import type { AiUsageCounterObject } from "./aiUsageCounterObject";
 
 const COUNTER_OBJECT_NAME = "ai-usage";
@@ -20,7 +21,7 @@ async function hashClientAddress(clientAddress: string, hashKey: string): Promis
  * Durable Object に、AI を呼ぶ操作の回数を数えさせる。
  * 接続元のアドレスは、鍵付きの HMAC-SHA-256 にして渡す。鍵が無いと、アドレスの候補を総当たりしても元に戻せない。
  */
-export class DurableObjectAiUsageCounter implements AiUsageCounter {
+export class DurableObjectAiUsageCounter implements AiUsageCounter, AiUsageLimitChecker {
   constructor(
     private readonly namespace: DurableObjectNamespace<AiUsageCounterObject>,
     private readonly hashKey: string,
@@ -33,5 +34,14 @@ export class DurableObjectAiUsageCounter implements AiUsageCounter {
   ): Promise<AiUsageDecision> {
     const clientHash = await hashClientAddress(clientAddress, this.hashKey);
     return this.namespace.getByName(COUNTER_OBJECT_NAME).consumeAiOperation(day, clientHash, limits);
+  }
+
+  async checkAiOperationLimit(
+    day: string,
+    clientAddress: string,
+    limits: DailyAiOperationLimits,
+  ): Promise<AiUsageDecision> {
+    const clientHash = await hashClientAddress(clientAddress, this.hashKey);
+    return this.namespace.getByName(COUNTER_OBJECT_NAME).checkAiOperationLimit(day, clientHash, limits);
   }
 }

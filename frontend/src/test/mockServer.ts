@@ -13,6 +13,7 @@ import {
   bakeryDiagnosisInputFixture,
   buildQuestionsFixture,
   businessChoicesFixture,
+  dailyLimitStatusFixture,
   diagnoseResponseFixture,
   HOUSE_BUSINESS_ID,
   houseDiagnosisInputFixture,
@@ -51,6 +52,7 @@ export function createDefaultHandlers() {
   return [
     http.get(API_PATHS.businessChoices, () => HttpResponse.json(businessChoicesFixture)),
     http.get(API_PATHS.indirectTasks, () => HttpResponse.json(indirectTasksFixture)),
+    http.get(API_PATHS.dailyLimitStatus, () => HttpResponse.json(dailyLimitStatusFixture)),
     ...Object.entries(diagnosisInputByBusinessId).map(([businessId, body]) =>
       http.get(buildDiagnosisInputPath(businessId), () => HttpResponse.json(body)),
     ),

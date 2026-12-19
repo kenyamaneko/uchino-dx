@@ -18,6 +18,7 @@ import { createConsumeAiOperation } from "./usecase/aiOperationLimiter";
 import { createDiagnose } from "./usecase/diagnose";
 import { createGenerateQuestions } from "./usecase/generateQuestions";
 import { createGetBusinessChoices } from "./usecase/getBusinessChoices";
+import { createGetDailyLimitStatus } from "./usecase/getDailyLimitStatus";
 import { createGetDiagnosisInput } from "./usecase/getDiagnosisInput";
 import { createListIndirectTasks } from "./usecase/listIndirectTasks";
 import { createReadProcessLinks } from "./usecase/readProcessLinks";
@@ -31,11 +32,10 @@ export default {
     const businessChoicesReader = new D1BusinessChoicesReader(db);
     const diagnosisInputReader = new D1DiagnosisInputReader(db);
     const claudeClient = createClaudeClient(loadAiGatewaySettings(env));
-    const consumeAiOperation = createConsumeAiOperation({
-      usageCounter: new DurableObjectAiUsageCounter(env.AI_USAGE_COUNTER, loadIpHashKey(env)),
-      clock: new SystemClock(),
-      dailyLimits: loadDailyAiOperationLimitSettings(env),
-    });
+    const usageCounter = new DurableObjectAiUsageCounter(env.AI_USAGE_COUNTER, loadIpHashKey(env));
+    const clock = new SystemClock();
+    const dailyLimits = loadDailyAiOperationLimitSettings(env);
+    const consumeAiOperation = createConsumeAiOperation({ usageCounter, clock, dailyLimits });
     const app = createApp({
       getBusinessChoices: createGetBusinessChoices(businessChoicesReader),
       getDiagnosisInput: createGetDiagnosisInput(diagnosisInputReader),
@@ -63,6 +63,7 @@ export default {
         investmentProposer: new ClaudeInvestmentProposer(claudeClient),
         consumeAiOperation,
       }),
+      getDailyLimitStatus: createGetDailyLimitStatus({ usageLimitChecker: usageCounter, clock, dailyLimits }),
     });
     return app.fetch(request, env);
   },

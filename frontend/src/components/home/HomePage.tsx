@@ -1,5 +1,6 @@
 import { APP_TITLE } from "../../constants/labels";
 import { StatusMessage } from "../common/StatusMessage";
+import { DiagnosisStartButton } from "./DiagnosisStartButton";
 
 const SESSION_DISCARDED_MESSAGE = "保存していた診断の内容を読み込めなかったため、破棄しました。";
 
@@ -26,9 +27,7 @@ export function HomePage(props: {
             をご覧ください。
           </p>
           {props.hasDiscardedSession ? <StatusMessage>{SESSION_DISCARDED_MESSAGE}</StatusMessage> : null}
-          <button type="button" className="button button--primary" onClick={props.onStart}>
-            診断を始める
-          </button>
+          <DiagnosisStartButton onStart={props.onStart} />
         </div>
       </section>
     </main>

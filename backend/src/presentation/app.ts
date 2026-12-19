@@ -21,14 +21,15 @@ import {
 import type { Diagnose } from "../usecase/diagnose";
 import type { GenerateQuestions } from "../usecase/generateQuestions";
 import type { GetBusinessChoices } from "../usecase/getBusinessChoices";
+import type { GetDailyLimitStatus } from "../usecase/getDailyLimitStatus";
 import type { GetDiagnosisInput } from "../usecase/getDiagnosisInput";
 import type { ListIndirectTasks } from "../usecase/listIndirectTasks";
 import type { ReadProcessLinks } from "../usecase/readProcessLinks";
 import { logError } from "../utils/logger";
-import { InvalidRequestError, respondWithError } from "./errorResponse";
+import { InvalidRequestError, respondWithError, toDailyLimitReachedCode } from "./errorResponse";
 import { toDiagnosisAnswers } from "./requestMapper";
 import { diagnoseRequestSchema, generateQuestionsRequestSchema, readProcessLinksRequestSchema } from "./requestSchemas";
-import { toDiagnoseResponse } from "./responseMapper";
+import { toDailyLimitStatusResponse, toDiagnoseResponse } from "./responseMapper";
 
 /** API が呼び出す操作。 */
 export type Usecases = {
@@ -38,6 +39,7 @@ export type Usecases = {
   readonly generateQuestions: GenerateQuestions;
   readonly readProcessLinks: ReadProcessLinks;
   readonly diagnose: Diagnose;
+  readonly getDailyLimitStatus: GetDailyLimitStatus;
 };
 
 const CLIENT_ADDRESS_HEADER = "cf-connecting-ip";
@@ -96,6 +98,10 @@ export function createApp(usecases: Usecases): Hono {
     return c.json(response);
   });
 
+  app.get(API_PATHS.dailyLimitStatus, async (c) => {
+    return c.json(toDailyLimitStatusResponse(await usecases.getDailyLimitStatus(readClientAddress(c))));
+  });
+
   app.post(API_PATHS.questions, async (c) => {
     const request = await parseRequestBody(c, generateQuestionsRequestSchema);
     const response: GenerateQuestionsResponse = {
@@ -127,7 +133,7 @@ export function createApp(usecases: Usecases): Hono {
     }
     if (error instanceof BusinessNotFoundError) return respondWithError(c, "business_not_found");
     if (error instanceof DailyLimitReachedError) {
-      return respondWithError(c, error.scope === "total" ? "global_daily_limit_reached" : "client_daily_limit_reached");
+      return respondWithError(c, toDailyLimitReachedCode(error.scope));
     }
     const context = { method: c.req.method, path: c.req.path };
     if (error instanceof AiUnavailableError) {
