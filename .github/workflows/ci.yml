@@ -1,0 +1,198 @@
+name: CI
+
+on:
+  # 必須のステータスチェックが全 PR で発火する必要があるため、paths-ignore は設定しない。
+  pull_request:
+    branches: [main]
+  workflow_call:
+    outputs:
+      code:
+        description: コードの変更があるか
+        value: ${{ jobs.changes.outputs.code }}
+
+permissions:
+  contents: read
+
+# dev へのデプロイから呼ばれたときは、main へのマージのコードの変更を後続のマージの判定で取りこぼさないため、head_ref が空になって実行ごとに別のグループになり、キャンセルされない。
+concurrency:
+  group: ci-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect Code Change
+    uses: ./.github/workflows/change-detection.yml
+    concurrency:
+      group: ci-${{ github.head_ref || github.run_id }}-changes
+      cancel-in-progress: true
+
+  lint:
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubicloud-standard-2
+    timeout-minutes: 10
+    concurrency:
+      group: ci-${{ github.head_ref || github.run_id }}-lint
+      cancel-in-progress: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install lint dependencies
+        run: npm ci
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+
+      - name: Run lint
+        run: make lint
+
+  test:
+    name: Test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubicloud-standard-2
+    timeout-minutes: 10
+    concurrency:
+      group: ci-${{ github.head_ref || github.run_id }}-test
+      cancel-in-progress: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Install browser for layout tests
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/frontend/.playwright-browsers
+        run: npx playwright install --with-deps --only-shell chromium
+        working-directory: frontend
+
+      - name: Run unit tests
+        run: make test-unit
+
+      - name: Run component integration tests
+        run: make test-component-integration
+
+      - name: Run infrastructure integration tests
+        run: make test-infrastructure-integration
+
+      - name: Run scenario tests (local)
+        run: make test-scenario
+
+      - name: Check deploy content
+        run: make check-deploy
+
+      - name: Upload JUnit XML
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-backend
+          path: backend/test-results/junit-*.xml
+          retention-days: 7
+
+      - name: Upload frontend JUnit XML
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-frontend
+          path: frontend/test-results/junit-*.xml
+          retention-days: 7
+
+  test-case-catalog:
+    name: Generate Test Case Catalog
+    needs: [changes, test]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubicloud-standard-2
+    timeout-minutes: 10
+    concurrency:
+      group: ci-${{ github.head_ref || github.run_id }}-test-case-catalog
+      cancel-in-progress: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Checkout catalog tools
+        uses: actions/checkout@v7
+        with:
+          repository: kenyamaneko/keyandnotes-tools
+          ref: v1.3.0
+          path: tools
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Build catalog CSS
+        run: |
+          npm ci --prefix tools
+          npm run build:css --prefix tools
+
+      - name: Download JUnit XML
+        uses: actions/download-artifact@v8
+        with:
+          name: junit-backend
+          path: junit-backend
+
+      - name: Download frontend JUnit XML
+        uses: actions/download-artifact@v8
+        with:
+          name: junit-frontend
+          path: junit-frontend
+
+      - name: Generate catalog HTML
+        run: |
+          jq --arg commit "$GITHUB_SHA" --arg css "tools/test_case_catalog/test_case_catalog.css" \
+            '. + {commit: $commit, css: $css, results: [
+              {language: "TypeScript", path: "junit-backend/junit-unit.xml"},
+              {language: "TypeScript", path: "junit-backend/junit-component-integration.xml"},
+              {language: "TypeScript", path: "junit-backend/junit-infrastructure-integration.xml"},
+              {language: "TypeScript", path: "junit-frontend/junit-unit.xml"},
+              {language: "TypeScript", path: "junit-frontend/junit-component-integration.xml"},
+              {language: "TypeScript", path: "junit-frontend/junit-layout.xml"},
+              {language: "TypeScript", path: "junit-frontend/junit-scenario.xml"}
+            ]}' \
+            catalog.base.json > catalog.json
+          mkdir -p catalog
+          python tools/test_case_catalog/generate_test_case_catalog.py --config catalog.json > catalog/index.html
+
+      - name: Upload catalog
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-case-catalog
+          path: catalog/index.html
+          retention-days: 7

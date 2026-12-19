@@ -1,0 +1,50 @@
+name: Change Detection
+
+on:
+  workflow_call:
+    outputs:
+      code:
+        description: コードの変更があるか
+        value: ${{ jobs.changes.outputs.code }}
+
+concurrency:
+  group: change-detection-workflow-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect Code Change
+    runs-on: ubicloud-standard-2
+    timeout-minutes: 5
+    concurrency:
+      group: change-detection-${{ github.head_ref || github.run_id }}
+      cancel-in-progress: true
+    outputs:
+      code: ${{ steps.detect.outputs.changed }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Checkout change detection tools
+        uses: actions/checkout@v7
+        with:
+          repository: kenyamaneko/keyandnotes-tools
+          ref: v1.3.0
+          path: tools
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install change detection dependencies
+        run: pip install -r tools/requirements.txt
+
+      - name: Detect code change
+        id: detect
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: PYTHONPATH=tools python -m change_detection --pull-request-base "$PR_BASE_SHA" --pushed-before "$PUSH_BEFORE_SHA" --head HEAD --output-file "$GITHUB_OUTPUT"
