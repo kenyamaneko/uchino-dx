@@ -1,0 +1,194 @@
+name: Deploy Dev
+
+on:
+  push:
+    branches: [main]
+    # コスト削減のため、ci.yml の変更判定の標準の除外パスと同じ、コードに影響しない変更ではデプロイしない。
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "rules/**"
+      - ".claude/**"
+      - ".vscode/**"
+      - ".gitignore"
+      - "LICENSE"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev-workflow
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+    concurrency:
+      group: deploy-dev-ci-${{ github.run_id }}
+      cancel-in-progress: false
+
+  deploy:
+    name: Deploy
+    needs: ci
+    if: github.ref == 'refs/heads/main' && needs.ci.outputs.code == 'true'
+    uses: ./.github/workflows/deploy.yml
+    concurrency:
+      group: deploy-dev-call
+      cancel-in-progress: false
+    with:
+      environment: dev
+      ref: ${{ github.sha }}
+
+  scenario-dev:
+    name: Scenario Tests (dev)
+    needs: deploy
+    if: github.ref == 'refs/heads/main' && needs.deploy.result == 'success'
+    runs-on: ubicloud-standard-2
+    timeout-minutes: 15
+    environment: dev
+    # 実行が重なると、1 日の回数の上限を余分に使うため、直列にする。
+    concurrency:
+      group: scenario-dev
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Install browser for scenario tests
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/frontend/.playwright-browsers
+        run: npx playwright install --with-deps --only-shell chromium
+        working-directory: frontend
+
+      - name: Check dev Worker is reachable
+        env:
+          DEV_BASE_URL: ${{ vars.DEV_BASE_URL }}
+        run: make check-dev-worker
+
+      - name: Run scenario tests (dev)
+        env:
+          DEV_BASE_URL: ${{ vars.DEV_BASE_URL }}
+        run: make test-scenario-dev
+
+      - name: Upload JUnit XML
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-scenario-dev
+          path: frontend/test-results/junit-scenario-dev.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload failure traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scenario-dev-failure-traces
+          path: frontend/test-results/playwright-scenario-dev
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # dev 環境のシナリオテストの結果は、デプロイの後にしか得られず CI のカタログに載らないため、CI の JUnit XML と合わせてテストケースカタログを作り直す。
+  test-case-catalog:
+    name: Generate Test Case Catalog (with dev scenario)
+    needs: [ci, scenario-dev]
+    # 失敗した結果を載せるため、dev 環境のシナリオテストが失敗しても作る。
+    if: ${{ !cancelled() && needs.ci.outputs.code == 'true' && needs.scenario-dev.result != 'skipped' }}
+    runs-on: ubicloud-standard-2
+    timeout-minutes: 10
+    concurrency:
+      group: deploy-dev-test-case-catalog
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Checkout catalog tools
+        uses: actions/checkout@v7
+        with:
+          repository: kenyamaneko/keyandnotes-tools
+          ref: v1.3.0
+          path: tools
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Build catalog CSS
+        run: |
+          npm ci --prefix tools
+          npm run build:css --prefix tools
+
+      - name: Download JUnit XML
+        uses: actions/download-artifact@v8
+        with:
+          name: junit-backend
+          path: junit-backend
+
+      - name: Download frontend JUnit XML
+        uses: actions/download-artifact@v8
+        with:
+          name: junit-frontend
+          path: junit-frontend
+
+      # 変数 DEV_BASE_URL が無いなどテストが始まらなかったときは JUnit XML が無いため、取得に失敗しても続ける。
+      - name: Download dev scenario JUnit XML
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: junit-scenario-dev
+          path: junit-scenario-dev
+
+      - name: Generate catalog HTML
+        run: |
+          dev_results='[]'
+          if [ -f junit-scenario-dev/junit-scenario-dev.xml ]; then
+            dev_results='[{"language": "TypeScript", "path": "junit-scenario-dev/junit-scenario-dev.xml"}]'
+          fi
+          jq --arg commit "$GITHUB_SHA" --arg css "tools/test_case_catalog/test_case_catalog.css" \
+            --argjson dev_results "$dev_results" \
+            '. + {commit: $commit, css: $css, results: ([
+              {language: "TypeScript", path: "junit-backend/junit-unit.xml"},
+              {language: "TypeScript", path: "junit-backend/junit-component-integration.xml"},
+              {language: "TypeScript", path: "junit-backend/junit-infrastructure-integration.xml"},
+              {language: "TypeScript", path: "junit-frontend/junit-unit.xml"},
+              {language: "TypeScript", path: "junit-frontend/junit-component-integration.xml"},
+              {language: "TypeScript", path: "junit-frontend/junit-layout.xml"},
+              {language: "TypeScript", path: "junit-frontend/junit-scenario.xml"}
+            ] + $dev_results)}' \
+            catalog.base.json > catalog.json
+          mkdir -p catalog
+          python tools/test_case_catalog/generate_test_case_catalog.py --config catalog.json > catalog/index.html
+
+      - name: Upload catalog
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-case-catalog-dev
+          path: catalog/index.html
+          retention-days: 7

@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump_kind:
+        description: バージョンアップの種類 (patch・minor・major)
+        required: true
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version_tag:
+    name: Create version tag
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: release-version-tag
+      cancel-in-progress: false
+    uses: kenyamaneko/keyandnotes-tools/.github/workflows/create-version-tag.yml@v1.3.0
+    permissions:
+      contents: write
+    with:
+      bump_kind: ${{ inputs.bump_kind }}
+
+  # GITHUB_TOKEN で打ったタグは別のワークフローを起動しないため、タグを打ったあと、同じワークフローの中で prod へデプロイする。
+  deploy_prod:
+    name: Deploy to prod
+    needs: version_tag
+    uses: ./.github/workflows/deploy.yml
+    concurrency:
+      group: release-deploy-prod
+      cancel-in-progress: false
+    with:
+      environment: prod
+      ref: ${{ needs.version_tag.outputs.version_tag }}
