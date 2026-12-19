@@ -15,6 +15,7 @@ import {
 import { defineLayoutCase } from "../test/layoutCase";
 import { findElementsOutsideViewportWidth, findOverlappingElements } from "../test/layoutChecks";
 import { CONTROL_SELECTOR, mockApi } from "../test/layoutFixtures";
+import { openPrivacyPolicy } from "../test/layoutHomeOperations";
 import {
   answerIndirectTasksAsNoIssue,
   clickNext,
@@ -27,6 +28,7 @@ import {
   startDiagnosis,
   submitDiagnosis,
 } from "../test/layoutOperations";
+import { OPEN_PRIVACY_POLICY_FROM_HOME } from "../test/privacyPolicyOperations";
 
 const SCREEN_SIZES = [
   { name: "パソコン", width: 1280, height: 800 },
@@ -35,6 +37,7 @@ const SCREEN_SIZES = [
 ] as const;
 
 const RESULT_OVERLAP_SELECTORS = ["header, footer, p, ul, h2, h3, article, figure, table", "ol > li span"] as const;
+const PRIVACY_POLICY_OVERLAP_SELECTOR = "section, h1, h2, p, ul, li, a, button";
 
 type Layout = {
   readonly outside: readonly string[];
@@ -187,6 +190,17 @@ for (const size of SCREEN_SIZES) {
         subject: "診断結果",
       },
       async (page) => (await measureMetal(page)).result,
+    );
+
+    defineNoLayoutBreakCases(
+      { given, when: OPEN_PRIVACY_POLICY_FROM_HOME, subject: "プライバシーポリシー画面" },
+      (page) =>
+        measureOnce(`${size.name}:privacy`, async () => {
+          await mockApi(page);
+          await openHome(page);
+          await openPrivacyPolicy(page);
+          return measureLayout(page, [PRIVACY_POLICY_OVERLAP_SELECTOR]);
+        }),
     );
   });
 }

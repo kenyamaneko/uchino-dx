@@ -69,6 +69,23 @@ describe("[本体:画面構成:要素の配置]ホーム画面の要素", () => 
       expect(screen.getByRole("heading", { level: 1, name: /結局うちのDXは/ })).toBeTruthy();
     },
   );
+
+  defineCase(
+    {
+      種別: "部品間結合テスト",
+      正常異常: "正常系",
+      steps: [
+        {
+          When: ["ホーム画面を開く"],
+          Then: "ホーム画面に『プライバシーポリシー』ボタンが表示される",
+        },
+      ],
+    },
+    () => {
+      renderApp();
+      expect(screen.getByRole("button", { name: "プライバシーポリシー" })).toBeTruthy();
+    },
+  );
 });
 
 describe("[本体:画面遷移]ホーム、入力、診断結果", () => {

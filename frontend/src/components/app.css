@@ -1047,3 +1047,45 @@ a.button {
     display: none;
   }
 }
+
+.link-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--color-primary-dark);
+}
+
+.policy {
+  gap: 1.5rem;
+}
+
+.policy__section {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.policy__section h2 {
+  font-size: 1.125rem;
+}
+
+.policy__list {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.page-title h1:focus {
+  outline: none;
+}
+
+.policy a {
+  color: var(--color-primary);
+}

@@ -1,10 +1,9 @@
+import { INQUIRY_FORM_URL } from "../../constants/inquiry";
 import type { StoredDiagnosisResult } from "../../port/sessionStore";
 import { useDependencies } from "../../state/dependencies";
 import { IndirectPage } from "./IndirectPage";
 import { ProcessPage } from "./ProcessPage";
 import { ProposalPage } from "./ProposalPage";
-
-const INQUIRY_FORM_URL = "https://forms.gle/3Ufx2PUYRW8N4mEp9";
 
 /** 診断結果。3ページで、攻めの投資・守りの投資、貴社のプロセス、間接部門を表示する。 */
 export function ResultPage(props: { readonly diagnosis: StoredDiagnosisResult; readonly onStartNew: () => void }) {
