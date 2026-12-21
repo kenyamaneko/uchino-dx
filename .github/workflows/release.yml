@@ -43,3 +43,7 @@ jobs:
     with:
       environment: prod
       ref: ${{ needs.version_tag.outputs.version_tag }}
+    # 呼び出し元が環境のシークレットを名前で渡さないと、呼び出されるワークフローでは空になるため、名前を指定して渡す。
+    secrets:
+      CLOUDFLARE_DEPLOY_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

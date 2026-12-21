@@ -11,6 +11,13 @@ on:
         description: デプロイするコミットかタグ
         required: true
         type: string
+    secrets:
+      CLOUDFLARE_DEPLOY_API_TOKEN:
+        description: デプロイ用の Cloudflare の API トークン
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        description: Cloudflare のアカウントの ID
+        required: true
 
 permissions:
   contents: read
