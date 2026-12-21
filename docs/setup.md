@@ -261,12 +261,12 @@ Terraform の状態ファイルを置く R2 のバケットを、開発環境と
     - 想定結果: `dev` の環境の設定画面が開く
 20. 「Environment secrets」の「Add environment secret」を押す。
     - 想定結果: シークレットの名前と値を入力する画面が開く
-21. 「Name」に `CLOUDFLARE_API_TOKEN` を入力する。
-    - 想定結果: 「Name」が `CLOUDFLARE_API_TOKEN` になっている
+21. 「Name」に `CLOUDFLARE_DEPLOY_API_TOKEN` を入力する。
+    - 想定結果: 「Name」が `CLOUDFLARE_DEPLOY_API_TOKEN` になっている
 22. 「Secret」に、手順 13 の API トークンを入力する。
     - 想定結果: 「Secret」に値が入力されている
 23. 「Add secret」を押す。
-    - 想定結果: 「Environment secrets」に `CLOUDFLARE_API_TOKEN` が表示される
+    - 想定結果: 「Environment secrets」に `CLOUDFLARE_DEPLOY_API_TOKEN` が表示される
 24. 「Add environment secret」を押す。
     - 想定結果: シークレットの名前と値を入力する画面が開く
 25. 「Name」に `CLOUDFLARE_ACCOUNT_ID` を入力する。
@@ -274,7 +274,7 @@ Terraform の状態ファイルを置く R2 のバケットを、開発環境と
 26. 「Secret」に、手順 15 のアカウントの ID を入力する。
     - 想定結果: 「Secret」に値が入力されている
 27. 「Add secret」を押す。
-    - 想定結果: 「Environment secrets」に `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` が表示される
+    - 想定結果: 「Environment secrets」に `CLOUDFLARE_DEPLOY_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` が表示される
 
 ## AI Gateway のトークンの作成
 
