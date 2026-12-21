@@ -108,14 +108,21 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # dev 環境のシナリオテストの結果は、デプロイの後にしか得られず CI のカタログに載らないため、CI の JUnit XML と合わせてテストケースカタログを作り直す。
-  test-case-catalog:
-    name: Generate Test Case Catalog (with dev scenario)
+  # dev 環境のシナリオテストの結果は、デプロイの後にしか得られず CI のカタログに載らないため、CI の JUnit XML と合わせてテストケースカタログを作り直し、GitHub Pages に公開する。
+  publish-test-case-catalog:
+    name: Publish Test Case Catalog to GitHub Pages
     needs: [ci, scenario-dev]
-    # 失敗した結果を載せるため、dev 環境のシナリオテストが失敗しても作る。
-    if: ${{ !cancelled() && needs.ci.outputs.code == 'true' && needs.scenario-dev.result != 'skipped' }}
+    # カタログを main の最新の状態に保つため、dev 環境のシナリオテストが失敗してもスキップされても、公開する。
+    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.ci.outputs.code == 'true' }}
     runs-on: ubicloud-standard-2
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     concurrency:
       group: deploy-dev-test-case-catalog
       cancel-in-progress: false
@@ -187,9 +194,11 @@ jobs:
           mkdir -p catalog
           python tools/test_case_catalog/generate_test_case_catalog.py --config catalog.json > catalog/index.html
 
-      - name: Upload catalog
-        uses: actions/upload-artifact@v7
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
         with:
-          name: test-case-catalog-dev
-          path: catalog/index.html
-          retention-days: 7
+          path: catalog
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,6 +1,6 @@
 # セットアップ
 
-Terraform の状態ファイルを置く R2 のバケットを、開発環境と本番環境の分、2つ作る。次に、Terraform で D1 と AI Gateway を作り、D1 にマイグレーションを適用して、診断マスターを入れる。次に、デプロイ用の API トークンと Worker のシークレットを登録し、開発環境に最初にデプロイする。次に、デプロイ後のシナリオテストが使う変数を、GitHub の環境 dev に登録する。最後に、本番環境に最初にデプロイする。このほかに、AI Gateway のトークンを期限の前に発行し直す手順と、本番環境の D1 を過去の時点に戻す手順と、その復元を取り消す手順を載せる。
+Terraform の状態ファイルを置く R2 のバケットを、開発環境と本番環境の分、2つ作る。次に、Terraform で D1 と AI Gateway を作り、D1 にマイグレーションを適用して、診断マスターを入れる。次に、デプロイ用の API トークンと Worker のシークレットを登録し、GitHub Pages を有効にして、開発環境に最初にデプロイする。次に、デプロイ後のシナリオテストが使う変数を、GitHub の環境 dev に登録する。最後に、本番環境に最初にデプロイする。このほかに、AI Gateway のトークンを期限の前に発行し直す手順と、本番環境の D1 を過去の時点に戻す手順と、その復元を取り消す手順を載せる。
 
 ## 前提条件
 
@@ -347,9 +347,18 @@ Terraform の状態ファイルを置く R2 のバケットを、開発環境と
 
    - 想定結果: `ANTHROPIC_API_KEY`、`AI_GATEWAY_BASE_URL`、`AI_GATEWAY_TOKEN`、`IP_HASH_KEY` の 4 つの名前が表示される
 
+## GitHub Pages の有効化
+
+リポジトリで 1 回だけ行う。開発環境の手順で行い、本番環境では行わない。デプロイのワークフローが、テストケースカタログを GitHub Pages に公開するために必要である。
+
+1. GitHub のリポジトリで、「Settings」の「Pages」を開く。
+   - 想定結果: 「GitHub Pages」の画面が開く
+2. 「Build and deployment」の「Source」で、「GitHub Actions」を選ぶ。
+   - 想定結果: 「Source」が「GitHub Actions」になっている
+
 ## 開発環境への最初のデプロイ
 
-「D1 へのマイグレーションの適用と診断マスターの投入」の節と、前の 3 つの節を、開発環境で終えていること。
+「D1 へのマイグレーションの適用と診断マスターの投入」の節と、前の 4 つの節を、開発環境で終えていること。
 
 1. 開発環境へのデプロイのワークフローを実行する。
 
@@ -361,7 +370,7 @@ Terraform の状態ファイルを置く R2 のバケットを、開発環境と
 2. GitHub のリポジトリで、「Actions」の「Deploy Dev」を開く。
    - 想定結果: 「Deploy Dev」のワークフローの実行の一覧が開く
 3. 手順 1 の実行を開く。
-   - 想定結果: 「CI」と「Deploy」のジョブが成功している。「Scenario Tests (dev)」のジョブは、変数 `DEV_BASE_URL` が無いため失敗している。この失敗は、次の節の手順で解消する
+   - 想定結果: 「CI」と「Deploy」と「Publish Test Case Catalog to GitHub Pages」のジョブが成功している。「Scenario Tests (dev)」のジョブは、変数 `DEV_BASE_URL` が無いため失敗している。この失敗は、次の節の手順で解消する
 4. 「Deploy」のジョブの「Deploy Worker」のステップを開く。
    - 想定結果: Worker の URL が表示されている
 
@@ -391,7 +400,9 @@ Terraform の状態ファイルを置く R2 のバケットを、開発環境と
 8. GitHub のリポジトリで、「Actions」の「Deploy Dev」を開く。
    - 想定結果: 「Deploy Dev」のワークフローの実行の一覧が開く
 9. 手順 7 の実行を開く。
-   - 想定結果: 「CI」「Deploy」「Scenario Tests (dev)」のジョブが成功している
+   - 想定結果: 「CI」「Deploy」「Scenario Tests (dev)」「Publish Test Case Catalog to GitHub Pages」のジョブが成功している
+10. ブラウザーで `https://kenyamaneko.github.io/uchino-dx/` を開く。
+    - 想定結果: テストケースカタログが開く
 
 ## 本番環境への最初のデプロイ
 
