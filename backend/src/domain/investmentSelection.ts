@@ -85,7 +85,7 @@ export function selectDefenseInvestmentTargets(
  * 提案が1件もないときの理由の種別。
  * 攻めの投資: no_related_process（コア度が2点以上の固有プロセスがない）。
  * 守りの投資: no_labor_saving_issue（困りごとのある業務がない）、
- * labor_saving_systemized（困りごとのある業務はあるが、算定できるものはすべて、システム未導入分の専任換算人数が0人）、
+ * labor_saving_systemized（困りごとのある業務のうち、専任換算人数を算定できるものが1件以上あり、算定できるものはすべて、システム未導入分の専任換算人数が0人）、
  * labor_saving_unmeasurable（困りごとのある業務のうち、専任換算人数を算定できないものがある）。
  */
 export type NoProposalReason =

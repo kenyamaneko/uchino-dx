@@ -68,6 +68,10 @@ export function validateMasterSeed(database: DatabaseSync): MasterSeedValidation
   const rankCount = countRows("SELECT COUNT(DISTINCT adoption_ease_rank) AS count FROM indirect_task");
   const maxRank = countRows("SELECT MAX(adoption_ease_rank) AS count FROM indirect_task");
   checkItem(
+    "間接業務の導入しやすさの順位が整数である",
+    countRows("SELECT COUNT(*) AS count FROM indirect_task WHERE typeof(adoption_ease_rank) <> 'integer'") === 0,
+  );
+  checkItem(
     "間接業務の導入しやすさの順位が1から件数まで欠けずに並ぶ",
     rankCount === counts.indirect_task && maxRank === counts.indirect_task,
   );

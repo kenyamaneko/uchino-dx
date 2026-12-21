@@ -1,10 +1,10 @@
 import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
-import { receivedBodies, server } from "./mockServer";
+import { server } from "./mockServer";
 
 const ASYNC_UTIL_TIMEOUT_MS = 5000;
 
-// 負荷の高い実行（CI や他のテストと並行）でも、画面が更新されるまで待てる長さにする。
+// 負荷の高い実行（CI や他のテストと並行）では画面の更新が遅れるため、画面が更新されるまで待てる長さにする。
 configure({ asyncUtilTimeout: ASYNC_UTIL_TIMEOUT_MS });
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
@@ -14,9 +14,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   server.resetHandlers();
   window.sessionStorage.clear();
-  receivedBodies.questions.length = 0;
-  receivedBodies.diagnoses.length = 0;
-  receivedBodies.processLinks.length = 0;
 });
 
 afterAll(() => server.close());

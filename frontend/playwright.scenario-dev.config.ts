@@ -1,9 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { SCENARIO_ENVIRONMENT_KEY } from "./scenario/scenarioCase";
 import { readDevBaseUrl } from "./scenario-dev/devBaseUrl";
-
-// ワーカーも設定を読み直し、defineScenarioCase が環境変数から実行中の環境を読むため、ここで設定する。
-process.env[SCENARIO_ENVIRONMENT_KEY] = "dev環境";
 
 // 実環境の AI を呼ぶため、URL が無いまま起動しないよう、設定の読み込み時に検証する。
 const baseURL = readDevBaseUrl();

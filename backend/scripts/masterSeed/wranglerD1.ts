@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { backendDirectory, MASTER_TABLES, type MasterRow } from "./database";
+import { z } from "zod";
+import { backendDirectory, MASTER_TABLES } from "./database";
 import type { MasterRowsByTable } from "./insertion";
 
 export const TARGET_NAMES = ["local", "dev", "prod"] as const;
@@ -14,7 +15,9 @@ const DATABASE_BINDING = "DB";
 const LOCAL_ENVIRONMENT = "dev";
 const MAX_OUTPUT_BYTES = 512 * 1024 * 1024;
 
-type StatementResult = { results: MasterRow[] };
+const STATEMENT_RESULTS_SCHEMA = z.array(
+  z.object({ results: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()]))) }),
+);
 
 function executeWrangler(target: TargetName, sqlArguments: string[]): string {
   const targetArguments =
@@ -49,7 +52,11 @@ export function readMasterRows(target: TargetName): MasterRowsByTable {
     "--command",
     MASTER_TABLES.map((table) => `SELECT * FROM ${table}`).join(";\n"),
   ]);
-  const statementResults = JSON.parse(output) as StatementResult[];
+  const parsedResults = STATEMENT_RESULTS_SCHEMA.safeParse(JSON.parse(output));
+  if (!parsedResults.success) {
+    throw new Error("wrangler の出力が、文ごとの結果の形式ではない", { cause: parsedResults.error });
+  }
+  const statementResults = parsedResults.data;
   if (statementResults.length !== MASTER_TABLES.length) {
     throw new Error(`wrangler の結果の件数が、テーブルの数 ${MASTER_TABLES.length} と違う: ${statementResults.length}`);
   }

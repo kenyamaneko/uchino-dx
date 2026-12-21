@@ -9,5 +9,12 @@
     "types": ["node", "@cloudflare/vitest-plugin/types"],
     "noEmit": true
   },
-  "include": ["src", "scripts", "drizzle.config.ts", "vitest.config.ts", "worker-configuration.d.ts"]
+  "include": [
+    "src",
+    "scripts",
+    "drizzle.config.ts",
+    "vitest.config.ts",
+    "vitest.command.config.ts",
+    "worker-configuration.d.ts"
+  ]
 }

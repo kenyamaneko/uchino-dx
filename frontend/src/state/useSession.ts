@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useState } from "react";
 import { createInitialDraft, type InputDraft } from "../domain/draft";
-import type { SessionStore, StoredDiagnosisResult, StoredSession } from "../port/sessionStore";
+import type { StoredDiagnosisResult } from "../domain/report";
+import type { SessionStore, StoredSession } from "../port/sessionStore";
 
 /** 画面に出す案内のうち、保持に関するもの。 */
 export type SessionNotice = "discarded" | "storage-unavailable" | null;
@@ -44,7 +45,7 @@ export function useSession(store: SessionStore): SessionController {
     initial.status === "unreadable" || initial.status === "unavailable" ? INITIAL_NOTICES[initial.status] : null,
   );
 
-  // 通常の effect だと、直後の再読み込みで保存が間に合わないことがあるため、画面に反映した直後に保存する。
+  // 通常の useEffect だと、直後の再読み込みで保存が間に合わないことがあるため、画面に反映した直後に保存する。
   useLayoutEffect(() => {
     if (session.draft === null && session.diagnosis === null) return;
     try {

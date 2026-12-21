@@ -106,13 +106,14 @@ function resolveIndirectTasks(indirectTasks: readonly IndirectTask[], answers: D
 /** 診断を送信する操作を、読み取り元・AI・AI を呼ぶ操作の回数の上限を使って組み立てる。 */
 export function createDiagnose(dependencies: DiagnoseDependencies): Diagnose {
   /**
-   * 回答がすべて「わからない・特になし」の固有プロセスは、AI に渡さず 0 点にする。AI の呼び出しを、採点が要る固有プロセスがあるときだけにするため。
+   * 価値創出の固有プロセスごとのコア度と順位を決める。
    * 順位は、AI がコア度の高い順に並べた順（0 から）。AI に渡さない固有プロセスは、AI が並べた固有プロセスの後にする。
    */
   async function scoreCoreness(
     strengths: readonly string[],
     valueCreationAnswers: readonly AnsweredProcess<ValueCreationProcessAnswer>[],
   ): Promise<Map<string, { readonly coreness: number; readonly corenessRank: number }>> {
+    // AI の呼び出しを、採点が要る固有プロセスがあるときだけにするため、回答がすべて「わからない・特になし」の固有プロセスは、AI に渡さず 0 点にする。
     const scoringProcesses = valueCreationAnswers
       .filter(({ answer }) => !isAllUnknown(answer))
       .map(({ process, answer }) => ({ processId: process.id, processName: process.name, answers: answer.answers }));

@@ -126,7 +126,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: kenyamaneko/keyandnotes-tools
-          ref: v1.3.0
+          ref: v4.0.1
           path: tools
           persist-credentials: false
 
@@ -174,12 +174,9 @@ jobs:
           jq --arg commit "$GITHUB_SHA" --arg css "tools/test_case_catalog/test_case_catalog.css" \
             --argjson dev_results "$dev_results" \
             '. + {commit: $commit, css: $css, results: ([
-              {language: "TypeScript", path: "junit-backend/junit-unit.xml"},
-              {language: "TypeScript", path: "junit-backend/junit-component-integration.xml"},
-              {language: "TypeScript", path: "junit-backend/junit-infrastructure-integration.xml"},
-              {language: "TypeScript", path: "junit-frontend/junit-unit.xml"},
-              {language: "TypeScript", path: "junit-frontend/junit-component-integration.xml"},
-              {language: "TypeScript", path: "junit-frontend/junit-layout.xml"},
+              {language: "TypeScript", path: "junit-backend/junit-backend.xml"},
+              {language: "TypeScript", path: "junit-backend/junit-command.xml"},
+              {language: "TypeScript", path: "junit-frontend/junit-frontend.xml"},
               {language: "TypeScript", path: "junit-frontend/junit-scenario.xml"}
             ] + $dev_results)}' \
             catalog.base.json > catalog.json

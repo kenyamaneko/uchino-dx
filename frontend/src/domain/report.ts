@@ -4,6 +4,7 @@ import {
   NO_PROPOSAL_REASONS,
   type NoProposalReason,
   type ProcessItem,
+  type ProcessLink,
   type Proposal,
   type ProposalTarget,
   type SystemizationResult,
@@ -22,6 +23,13 @@ export type ReportContext = {
   readonly businessName: string;
   readonly processes: readonly Pick<ProcessItem, "id" | "name" | "diagnosisType">[];
   readonly indirectTasks: readonly Pick<IndirectTaskItem, "id" | "name">[];
+};
+
+/** 診断結果。links は、プロセスのつながりを読み取れなかったとき null。 */
+export type StoredDiagnosisResult = {
+  readonly response: DiagnoseResponse;
+  readonly links: readonly ProcessLink[] | null;
+  readonly context: ReportContext;
 };
 
 /** 強みとシステム化状況の表の1行。coreness は価値創出のプロセスだけが持ち、省力化では null。 */

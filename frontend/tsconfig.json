@@ -15,7 +15,6 @@
     "src",
     "vite.config.ts",
     "vitest.config.ts",
-    "playwright.config.ts",
     "playwright.scenario.config.ts",
     "playwright.scenario-dev.config.ts",
     "scenario",

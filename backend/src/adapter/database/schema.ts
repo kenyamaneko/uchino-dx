@@ -59,8 +59,8 @@ export const business = sqliteTable(
     industryId: text("industry_id")
       .notNull()
       .references(() => industry.id),
-    hasSalesForm: integer("has_sales_form").notNull().default(0),
-    hasContractForm: integer("has_contract_form").notNull().default(0),
+    hasSalesForm: integer("has_sales_form").notNull(),
+    hasContractForm: integer("has_contract_form").notNull(),
     displayOrder: integer("display_order").notNull(),
     deletedAt: createDeletedAtColumn(),
   },

@@ -1,13 +1,5 @@
-import type { DiagnoseResponse, ProcessLink } from "@uchino-dx/api-contract";
 import type { InputDraft } from "../domain/draft";
-import type { ReportContext } from "../domain/report";
-
-/** 診断結果。links は、プロセスのつながりを読み取れなかったとき null。 */
-export type StoredDiagnosisResult = {
-  readonly response: DiagnoseResponse;
-  readonly links: readonly ProcessLink[] | null;
-  readonly context: ReportContext;
-};
+import type { StoredDiagnosisResult } from "../domain/report";
 
 /** ブラウザのセッションに保持する内容。 */
 export type StoredSession = {

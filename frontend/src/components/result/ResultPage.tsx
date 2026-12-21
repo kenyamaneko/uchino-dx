@@ -1,5 +1,5 @@
 import { INQUIRY_FORM_URL } from "../../constants/inquiry";
-import type { StoredDiagnosisResult } from "../../port/sessionStore";
+import type { StoredDiagnosisResult } from "../../domain/report";
 import { useDependencies } from "../../state/dependencies";
 import { IndirectPage } from "./IndirectPage";
 import { ProcessPage } from "./ProcessPage";

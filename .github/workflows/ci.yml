@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 
-# dev へのデプロイから呼ばれたときは、main へのマージのコードの変更を後続のマージの判定で取りこぼさないため、head_ref が空になって実行ごとに別のグループになり、キャンセルされない。
+# dev へのデプロイから呼ばれたときは、main へのマージのコードの変更を後続のマージの判定で取りこぼさないため、head_ref が空のときは run_id を使って実行ごとに別のグループにし、キャンセルしない。
 concurrency:
   group: ci-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
@@ -29,13 +29,21 @@ jobs:
   lint:
     name: Lint
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # 依存するジョブの失敗でスキップされたジョブは必須のステータスチェックの合格扱いになるため、必須のステータスチェックのジョブは、変更判定が失敗したときも実行して失敗させる
+    if: &run-when-code-changed-or-detection-failed ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubicloud-standard-2
     timeout-minutes: 10
     concurrency:
       group: ci-${{ github.head_ref || github.run_id }}-lint
       cancel-in-progress: true
     steps:
+      - &fail-when-detection-failed
+        name: Fail when change detection failed
+        if: needs.changes.result != 'success'
+        run: |
+          echo '::error::変更判定のジョブが成功していない。そのジョブの失敗したステップのログを確認して直す'
+          exit 1
+
       - name: Checkout repository
         uses: actions/checkout@v7
 
@@ -67,13 +75,15 @@ jobs:
   test:
     name: Test
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: *run-when-code-changed-or-detection-failed
     runs-on: ubicloud-standard-2
     timeout-minutes: 10
     concurrency:
       group: ci-${{ github.head_ref || github.run_id }}-test
       cancel-in-progress: true
     steps:
+      - *fail-when-detection-failed
+
       - name: Checkout repository
         uses: actions/checkout@v7
 
@@ -92,20 +102,20 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
 
-      - name: Install browser for layout tests
+      - name: Install browser for scenario tests
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/frontend/.playwright-browsers
         run: npx playwright install --with-deps --only-shell chromium
         working-directory: frontend
 
-      - name: Run unit tests
-        run: make test-unit
+      - name: Run backend tests
+        run: make test-backend
 
-      - name: Run component integration tests
-        run: make test-component-integration
+      - name: Run master seed tests
+        run: make test-master-seed
 
-      - name: Run infrastructure integration tests
-        run: make test-infrastructure-integration
+      - name: Run frontend tests
+        run: make test-frontend
 
       - name: Run scenario tests (local)
         run: make test-scenario
@@ -144,7 +154,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: kenyamaneko/keyandnotes-tools
-          ref: v1.3.0
+          ref: v4.0.1
           path: tools
 
       - name: Setup Python
@@ -178,12 +188,9 @@ jobs:
         run: |
           jq --arg commit "$GITHUB_SHA" --arg css "tools/test_case_catalog/test_case_catalog.css" \
             '. + {commit: $commit, css: $css, results: [
-              {language: "TypeScript", path: "junit-backend/junit-unit.xml"},
-              {language: "TypeScript", path: "junit-backend/junit-component-integration.xml"},
-              {language: "TypeScript", path: "junit-backend/junit-infrastructure-integration.xml"},
-              {language: "TypeScript", path: "junit-frontend/junit-unit.xml"},
-              {language: "TypeScript", path: "junit-frontend/junit-component-integration.xml"},
-              {language: "TypeScript", path: "junit-frontend/junit-layout.xml"},
+              {language: "TypeScript", path: "junit-backend/junit-backend.xml"},
+              {language: "TypeScript", path: "junit-backend/junit-command.xml"},
+              {language: "TypeScript", path: "junit-frontend/junit-frontend.xml"},
               {language: "TypeScript", path: "junit-frontend/junit-scenario.xml"}
             ]}' \
             catalog.base.json > catalog.json

@@ -1,4 +1,4 @@
-# ADR-002: CI のデプロイに　Cloudflare API トークンを使う
+# ADR-002: CI のデプロイに Cloudflare API トークンを使う
 
 ## ステータス
 

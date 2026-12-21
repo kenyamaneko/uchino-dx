@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 const backendDirectory = path.dirname(fileURLToPath(import.meta.url));
 const migrations = await readD1Migrations(path.join(backendDirectory, "migrations"));
@@ -22,6 +22,7 @@ export default defineConfig({
     }),
   ],
   test: {
+    exclude: [...configDefaults.exclude, "scripts/**"],
     reporters: ["default", "junit"],
     outputFile: { junit: "test-results/junit.xml" },
   },

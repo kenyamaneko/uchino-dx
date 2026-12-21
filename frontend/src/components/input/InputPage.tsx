@@ -6,7 +6,6 @@ import type {
 } from "@uchino-dx/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { FORM_GROUP_LABELS, INPUT_STEP_NAMES } from "../../constants/labels";
-import { describeProgressFailure } from "../../domain/apiError";
 import { listCandidateProcesses, listNeededFormGroups, listNeededForms } from "../../domain/candidates";
 import {
   changeIndustry,
@@ -27,11 +26,12 @@ import {
   updateProcessAnswer,
 } from "../../domain/draft";
 import { areAllProcessesAnswered, listSelectedProcesses, listValueCreationProcessIds } from "../../domain/progress";
+import type { StoredDiagnosisResult } from "../../domain/report";
 import { useAsyncResource } from "../../hooks/useAsyncResource";
-import type { StoredDiagnosisResult } from "../../port/sessionStore";
 import { useDependencies } from "../../state/dependencies";
 import { ensureQuestions } from "../../usecase/ensureQuestions";
 import { submitDiagnosis } from "../../usecase/submitDiagnosis";
+import { describeProgressFailure } from "../common/describeFailure";
 import { ResourceGate } from "../common/ResourceGate";
 import { StatusMessage } from "../common/StatusMessage";
 import { BusinessDivisionStep } from "./BusinessDivisionStep";

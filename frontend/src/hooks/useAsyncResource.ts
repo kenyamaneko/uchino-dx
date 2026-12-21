@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { describeFailure } from "../domain/apiError";
 
-/** 読み込みの状態。key が null のあいだは idle。 */
+/** 読み込みの状態。key が null のあいだは idle。失敗したときは、投げられたエラーを持つ。 */
 export type ResourceState<T> =
   | { readonly status: "idle" }
   | { readonly status: "loading" }
   | { readonly status: "loaded"; readonly data: T }
-  | { readonly status: "failed"; readonly message: string };
+  | { readonly status: "failed"; readonly error: unknown };
 
 /**
  * 非同期に取得する値の、読み込み中・読み込めた・失敗の状態を持つ。取得する対象が変わるたびに読み込み直す。
@@ -39,7 +38,7 @@ export function useAsyncResource<T>(
       .catch((error: unknown) => {
         if (request !== latestRequest.current) return;
         console.warn("読み込みに失敗した", { key, error });
-        setState({ status: "failed", message: describeFailure(error) });
+        setState({ status: "failed", error });
       });
   }, [key, reloadCount]);
 

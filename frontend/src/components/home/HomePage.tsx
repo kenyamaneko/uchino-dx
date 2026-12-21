@@ -14,7 +14,7 @@ export function HomePage(props: {
     <main className="page-main">
       <div className="page-title">
         <h1>{APP_TITLE}</h1>
-        <p className="description">事業の内容と間接部門の業務について答えると、攻めと守りの投資を提案します。</p>
+        <p className="description">事業の内容と間接部門の業務について答えると、攻めの投資と守りの投資を提案します。</p>
       </div>
       <section className="panel">
         <div className="panel__body">

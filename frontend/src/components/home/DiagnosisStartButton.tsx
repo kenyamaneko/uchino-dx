@@ -4,9 +4,9 @@ import { useDependencies } from "../../state/dependencies";
 import { assertNever } from "../../utils/assertNever";
 import { StatusMessage } from "../common/StatusMessage";
 
-const CHECKING_MESSAGE = "診断の受付状況を確認しています。";
+const CHECKING_MESSAGE = "本日の利用上限を確認しています。";
 const CHECK_FAILED_MESSAGE =
-  "診断の受付状況を確認できませんでした。診断は始められますが、本日の受付が上限に達しているときは、診断の途中で止まることがあります。";
+  "本日の利用上限を確認できませんでした。診断は始められますが、本日の受付が上限に達しているときは、診断の途中で止まることがあります。";
 
 type StartAvailability = {
   readonly isStartable: boolean;
@@ -30,8 +30,8 @@ function describeStartAvailability(state: ResourceState<DailyLimitStatusResponse
 }
 
 /**
- * ホーム画面の、診断を始めるボタン。AI を呼ぶ操作の回数の上限に達しているあいだと、受付状況を確認しているあいだは押せない。
- * 受付状況を確認できなかったときは、上限に達しているか分からないため、押せるままにして案内を出す。
+ * ホーム画面の、診断を始めるボタン。AI を呼ぶ操作の利用上限に達しているあいだと、利用上限を確認しているあいだは押せない。
+ * 利用上限を確認できなかったときは、達しているか分からないため、押せるままにして案内を出す。
  */
 export function DiagnosisStartButton(props: { readonly onStart: () => void }) {
   const { api } = useDependencies();

@@ -26,7 +26,7 @@ export type ReadProcessLinksInput = {
  * 固有プロセスが1つ以下のときは AI を呼ばず、空の一覧を返す。
  * ビジネスが見つからないときは BusinessNotFoundError、固有プロセスが対象にないときは InvalidDiagnosisRequestError、
  * 1日あたりの AI を呼ぶ操作の回数の上限に達したときは DailyLimitReachedError、AI の失敗は AiUnavailableError・AiOutputInvalidError になる。
- * 操作の回数には、AI を呼ばずに空の一覧を返す場合は数えない。
+ * AI を呼ばずに空の一覧を返す場合は、操作の回数に数えない。
  */
 export type ReadProcessLinks = (input: ReadProcessLinksInput, clientAddress: string) => Promise<ProcessLink[]>;
 

@@ -135,8 +135,9 @@ export async function requestStructuredOutput<T>(
   let json: unknown;
   try {
     json = JSON.parse(text);
-  } catch (error) {
-    throw new AiOutputInvalidError("AI の出力が JSON ではない", { cause: error });
+  } catch {
+    // JSON の読み取りのエラー文は AI の回答の一部を含み、引用されたユーザーの入力がログに残ることがあるため、原因として持たせない。
+    throw new AiOutputInvalidError("AI の出力が JSON ではない");
   }
   const parsed = request.schema.safeParse(json);
   if (!parsed.success) {

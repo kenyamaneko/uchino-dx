@@ -6,7 +6,7 @@
 
 | ドキュメント | 内容 |
 |---|---|
-| [セットアップ](docs/setup.md) | Cloudflare (R2・D1・AI Gateway・Worker のシークレット) と GitHub (環境のシークレットと変数) の準備、開発環境と本番環境の最初のデプロイ、AI Gateway のトークンの発行し直し、本番環境の D1 の復元 |
+| [セットアップ](docs/setup.md) | Cloudflare (R2・D1・AI Gateway・Worker のシークレット) と GitHub (環境のシークレットと変数) の準備、開発環境と本番環境の最初のデプロイ、AI Gateway のトークンの発行し直し、本番環境の D1 の復元と、その取り消し |
 | [技術判断記録 (ADR)](docs/adr/) | 設計判断の背景と理由 |
 | [用語集](docs/glossary.md) | ドメインの概念を表す語と、コードで使う語 |
 
@@ -18,20 +18,22 @@
 | frontend | React の画面 |
 | contract | backend と frontend の間の API 契約 (パス・型・エラーコード・入力の上限) |
 | infra | Cloudflare のインフラ定義 (Terraform) |
+| test | backend と frontend のテストで共有する部品 (テストケースの定義・AI のモック・テスト用の診断マスター A) |
 
 ## 開発のコマンド
 
-Node.js 26 を使い、`npm ci`、`npm ci --prefix backend`、`npm ci --prefix frontend` を実行する。レイアウトの確認とシナリオテストには `make install-frontend-browser` でブラウザを入れる。コマンドは、リポジトリのルートで実行する。
+Node.js 26 を使い、`npm ci`、`npm ci --prefix backend`、`npm ci --prefix frontend` を実行する。シナリオテストには `make install-frontend-browser` でブラウザを入れる。コマンドは、リポジトリのルートで実行する。
 
 | コマンド | 内容 |
 |---|---|
-| `make install-frontend-browser` | レイアウトの確認に使うブラウザを、frontend の中のフォルダに入れる |
-| `make generate-worker-types` | Worker の型定義 (`backend/worker-configuration.d.ts`) を、Wrangler の設定から生成する。Git で管理せず、`make lint` が実行前に作る。エディターで型を使うときは、clone の後に一度実行する |
+| `make install-frontend-browser` | シナリオテストに使うブラウザを、frontend の中のフォルダに入れる |
+| `make generate-worker-types` | Worker の型定義 (`backend/worker-configuration.d.ts`) を、Wrangler の設定から生成する。Git で管理せず、`make lint` が実行前に作る。エディターで型を使うときは、リポジトリをクローンした後に一度実行する |
 | `make lint` | Worker の型定義を生成してから、Biome・型・Terraform の整形と構文を検査し、Durable Object のクラスの削除が設定に無いことを確かめる |
-| `make test-unit` | 単体テストを実行する |
-| `make test-component-integration` | 部品間結合テストを実行する。フロントエンドの画面のテストと、実ブラウザでのレイアウトの確認を含む |
-| `make test-infrastructure-integration` | インフラ結合テストを実行する |
-| `make test-scenario` | ローカルのシナリオテストを実行する。ビルドしたフロントエンドと、実際のバックエンド (Wrangler の開発サーバー、ローカルの D1 と Durable Object) を動かし、AI だけフェイクのサーバーにする |
+| `make test-backend` | バックエンドの API のテストを実行する。D1 と Durable Object はローカルの実物を使い、AI はモックにする |
+| `make check-local-runtime` | ローカルで Workers の実行環境と D1 を用意できることを確かめる。`make test-master-seed` と `make test-scenario` の前に実行される |
+| `make test-master-seed` | 診断マスターの投入のコマンドのテストを実行する。一時フォルダに作ったローカルの D1 に投入する |
+| `make test-frontend` | フロントエンドの画面の部品のテストを実行する |
+| `make test-scenario` | ローカルのシナリオテストを実行する。ビルドしたフロントエンドと、実際のバックエンド (Wrangler の開発サーバー、ローカルの D1 と Durable Object) を動かし、AI だけモックのサーバーにする。AI の処理の失敗のリカバリーテストも実行する |
 | `make check-dev-worker` | dev の Worker の公開 URL (https) に接続できることを確かめる。環境変数 `DEV_BASE_URL` に URL を渡す。接続できないときは、`make test-scenario-dev` を始めない |
 | `make test-scenario-dev` | dev 環境のシナリオテストを実行する。デプロイ済みの dev の Worker を相手に、実際の AI を呼んで診断を 1 回通す (Claude API の費用が掛かる)。環境変数 `DEV_BASE_URL` に、dev の Worker の公開 URL (https) を渡す。CI が dev へのデプロイ後に実行するため、ローカルで実行する必要はない |
 | `make check-deploy` | フロントエンドをビルドし、Wrangler のデプロイの試行で dev のデプロイの内容を確かめる (デプロイはしない) |
@@ -39,7 +41,7 @@ Node.js 26 を使い、`npm ci`、`npm ci --prefix backend`、`npm ci --prefix f
 | `make apply-master-seed ENVIRONMENT={{dev・prod}}` | 診断マスターの INSERT 文のうち D1 にない行を、D1 に投入する。環境名の入力を求め、取り消せない。認証は `make check-master-seed` と同じ |
 | `make check-d1-master-count ENVIRONMENT={{dev・prod}}` | D1 の診断マスターのビジネスモデルの件数を表示する |
 | `make check-d1-bookmark ENVIRONMENT={{dev・prod}} TIMESTAMP={{戻す時点}}` | 戻す時点の D1 のブックマークを表示する。復元はしない。戻す時点は UTC の RFC 3339 形式 (例: `2026-12-12T03:00:00Z`) |
-| `make restore-d1 ENVIRONMENT={{dev・prod}} TIMESTAMP={{戻す時点}}` | D1 を、戻す時点に復元する。環境名の入力を求める。復元した後の書き込みは失われる |
+| `make restore-d1 ENVIRONMENT={{dev・prod}} TIMESTAMP={{戻す時点}}` または `make restore-d1 ENVIRONMENT={{dev・prod}} BOOKMARK={{ブックマーク}}` | D1 を、戻す時点か、復元の直前の時点を示すブックマークに復元する。戻す時点とブックマークは、どちらか一つを指定する。環境名の入力を求める。復元した後の書き込みは失われる |
 | `make deploy-dev` | dev のデプロイのワークフローを、main で GitHub に実行させる。`gh` でログインしておく |
 | `make release BUMP_KIND={{patch・minor・major}}` | リリースのワークフローを、main で GitHub に実行させる。バージョンタグを打ち、prod へデプロイする。`prod` の入力を求め、取り消せない。`gh` でログインしておく。最初のバージョンタグは、手動で打つ |
 
@@ -78,9 +80,9 @@ Node.js 26 を使い、`npm ci`、`npm ci --prefix backend`、`npm ci --prefix f
    npx --prefix backend wrangler d1 migrations apply DB --local --env dev --config backend/wrangler.jsonc --persist-to .wrangler/local-state
    ```
 
-   - 想定結果: 「About to apply 1 migration(s)」の確認が表示される。適用済みのときは、「No migrations to apply!」と表示される
+   - 想定結果: 「About to apply 2 migration(s)」の確認が表示される。適用済みのときは、「No migrations to apply!」と表示される
 3. 確認が表示されたときは、`y` を入力して Enter キーを押す。適用済みのときは、手順 4 に進む。
-   - 想定結果: `0000_create_master_tables.sql` の行に ✅ が表示される
+   - 想定結果: `0000_create_master_tables.sql` と `0001_remove_business_form_defaults.sql` の行に ✅ が表示される
 4. ローカルの D1 に診断マスターを投入する。
 
    ```sh
@@ -112,20 +114,17 @@ Node.js 26 を使い、`npm ci`、`npm ci --prefix backend`、`npm ci --prefix f
 8. ブラウザで、手順 7 に表示された URL を開く。
    - 想定結果: ホーム画面が開き、「診断を始める」ボタンが表示される
 9. 「診断を始める」ボタンを押す。
-   - 想定結果: 「事業概要」の見出しが表示され、「ビジネスの候補」の選択欄に診断マスターのビジネス (例: 「石膏ボード製造 — 製造業」) が並ぶ
+   - 想定結果: 「事業概要」の見出しが表示され、「ビジネスの候補」の選択欄に、診断マスターのビジネスが、ビジネス名に業種名を続けた形 (例: ビジネス名「石膏ボード製造」と業種名「製造業」) で並ぶ
 10. 確かめ終わったら、手順 6 と手順 7 のターミナルで、それぞれ Ctrl+C を押す。
    - 想定結果: どちらのコマンドも終了する
 
-開発サーバーとテストの接続先とポートを決める環境変数は、次のとおり。`API_ORIGIN` 以外は、テストが自動で設定するため、手で設定しない。
+開発サーバーとテストの接続先と保存先を決める環境変数は、次のとおり。`API_ORIGIN` 以外は、テストが自動で設定するため、手で設定しない。
 
 | 環境変数 | 使うところ | 内容 |
 |---|---|---|
-| `FRONTEND_DEV_PORT` | フロントエンドの開発サーバー | 待ち受けるポート。未指定のときは、25000 から 25099 の範囲の空いている番号を選ぶ。実ブラウザでのレイアウトの確認が設定する |
 | `API_ORIGIN` | フロントエンドの開発サーバー | `/api` の要求を転送するバックエンドの URL。手順 7 では手で設定する |
-| `LAYOUT_TEST_PORT` | 実ブラウザでのレイアウトの確認 | 開発サーバーのポート。最初に選んだ番号を、テストのワーカーへ引き継ぐ |
-| `SCENARIO_APP_URL` | シナリオテスト | 起動したバックエンドとフロントエンドの URL。シナリオテストの起動処理が設定する |
-| `SCENARIO_FAKE_CLAUDE_URL` | シナリオテスト | AI のフェイクのサーバーの URL。シナリオテストの起動処理が設定する |
-| `PLAYWRIGHT_BROWSERS_PATH` | レイアウトの確認とシナリオテスト | ブラウザを入れる場所。Makefile が `frontend/.playwright-browsers` に設定する |
+| `SCENARIO_TEST_MASTER_STATE` | シナリオテスト | テスト用の診断マスターを入れた状態の保存先。シナリオテストの起動処理が設定する |
+| `PLAYWRIGHT_BROWSERS_PATH` | シナリオテスト | ブラウザを入れる場所。Makefile が `frontend/.playwright-browsers` に設定する |
 
 バックエンドのテストが使うシークレットと同じ名前の値 (`ANTHROPIC_API_KEY`、`AI_GATEWAY_BASE_URL`、`AI_GATEWAY_TOKEN`、`IP_HASH_KEY`) は、バックエンドのテストの設定にあるテスト専用の値で、環境変数としては設定しない。
 
@@ -144,7 +143,7 @@ Node.js 26 を使い、`npm ci`、`npm ci --prefix backend`、`npm ci --prefix f
 
 デプロイのワークフローは、フロントエンドのビルド、D1 のマイグレーションの適用、Worker のデプロイの順に実行する。診断マスターの投入は、データの更新をコードの変更と切り離すため、デプロイに含めず、別のコマンドで行う。
 
-dev のデプロイのワークフロー (`deploy-dev.yml`) は、デプロイが成功したときだけ、デプロイ済みの dev の Worker を相手に、dev 環境のシナリオテスト (`make test-scenario-dev`) を実行する。診断 1 回分の AI の呼び出し (通常は Haiku 2 回、Sonnet 2 回) をし、AI を呼ぶ操作 2 回分 (質問生成と診断送信) を、1 日の回数の上限に数える。対象の URL は、GitHub の環境 dev の変数 `DEV_BASE_URL` から渡す。実際の AI への疎通確認は、このテストでだけ行う。ほかのテストは、AI をフェイクにする。
+dev のデプロイのワークフロー (`deploy-dev.yml`) は、デプロイが成功したときだけ、デプロイ済みの dev の Worker を相手に、dev 環境のシナリオテスト (`make test-scenario-dev`) を実行する。診断 1 回分の AI の呼び出し (通常は Haiku 2 回、Sonnet 2 回) をし、AI を呼ぶ操作 2 回分 (質問生成と診断送信) を、1 日の回数の上限に数える。対象の URL は、GitHub の環境 dev の変数 `DEV_BASE_URL` から渡す。実際の AI への疎通確認は、このテストでだけ行う。ほかのテストは、AI をモックにする。
 dev 環境のシナリオテストの結果は、CI のテストケースカタログには載らないため、同じワークフローが、CI の JUnit XML と合わせてカタログ (成果物 `test-case-catalog-dev`) を作り直す。
 
 - Cloudflare は GitHub Actions からの短命トークンによる認証 (ID 連携) に対応していないため、環境ごとに分けた長期の API トークンを、GitHub の環境 (dev・prod) のシークレット (`CLOUDFLARE_API_TOKEN`) に置く。アカウントの ID は、同じく環境のシークレット (`CLOUDFLARE_ACCOUNT_ID`) に置く。決定の記録は [ADR-002](docs/adr/002-long-lived-cloudflare-token-for-ci-deploy.md) にある
@@ -192,7 +191,7 @@ npx --prefix backend wrangler secret put {{名前}} --env {{環境}} --config ba
 - 診断送信の応答の「提案0件の理由」は、提案が1件もないときの理由の種別の一覧で、提案が1件でもあるときは空。当てはまる種別をすべて、次の順に返す
   - **強みと関連するプロセスが見つからない**：回答した価値創出のプロセスに、コア度 2 点以上のものがない（価値創出のプロセスを 1 件も回答していない場合を含む）
   - **困りごとのある業務がない**：困りごとのある省力化の業務（省力化のプロセス・間接業務）がない
-  - **システム化が十分に進んでいる**：困りごとのある省力化の業務はあるが、算定できるものはすべて、システム未導入分の専任換算人数が 0 人
+  - **システム化が十分に進んでいる**：困りごとのある省力化の業務のうち、専任換算人数を算定できるものが 1 件以上あり、算定できるものはすべて、システム未導入分の専任換算人数が 0 人
   - **人数を計算できない**：困りごとのある省力化の業務のうち、専任換算人数を算定できないものがある
 - 攻めの投資の側は「強みと関連するプロセスが見つからない」、守りの投資の側は「困りごとのある業務がない」か、残り 2 つの当てはまる方（両方のこともある）になる。判定は、攻めの投資・守りの投資の対象を選ぶ判定と同じ関数から導く
 - 質問生成の応答は、固有プロセスと強みの組ごとに 1 問ずつ。AI が一部の組の質問を作れなかったときは、作れた組の質問だけを返し、作れなかった組を、固有プロセスの ID と強みの番号（0 から）で Warn ログに残す（強みの文は残さない）。1 問も作れなかったときは、AI の出力を確かめられなかったエラーを返す

@@ -8,6 +8,13 @@
       "when": 1796966232560,
       "tag": "0000_create_master_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797653592501,
+      "tag": "0001_remove_business_form_defaults",
+      "breakpoints": true
     }
   ]
 }

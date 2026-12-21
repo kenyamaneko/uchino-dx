@@ -137,7 +137,7 @@ export const NO_PROPOSAL_REASONS = [
  * 提案が1件もないときの理由の種別。
  * - no_related_process: 回答した価値創出のプロセスに、コア度が2点以上のものがない（価値創出のプロセスを1件も回答していない場合を含む）
  * - no_labor_saving_issue: 困りごとのある省力化の業務（省力化の固有プロセス・間接業務）がない
- * - labor_saving_systemized: 困りごとのある省力化の業務はあるが、算定できるものはすべて、システム未導入分の専任換算人数が0人
+ * - labor_saving_systemized: 困りごとのある省力化の業務のうち、専任換算人数を算定できるものが1件以上あり、算定できるものはすべて、システム未導入分の専任換算人数が0人
  * - labor_saving_unmeasurable: 困りごとのある省力化の業務のうち、専任換算人数を算定できないものがある
  */
 export type NoProposalReason = (typeof NO_PROPOSAL_REASONS)[number];

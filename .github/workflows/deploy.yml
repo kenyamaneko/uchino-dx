@@ -53,7 +53,7 @@ jobs:
       - name: Build frontend
         run: npm run build --prefix frontend
 
-      # Cloudflare の API トークンは、依存パッケージのインストールに渡さないよう、これ以降のステップにだけ渡す。
+      # 依存パッケージのインストールにトークンを渡さないため、Cloudflare の API トークンは、これ以降のステップにだけ渡す。
       - name: Apply D1 migrations
         working-directory: backend
         env:

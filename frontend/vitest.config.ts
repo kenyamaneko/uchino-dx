@@ -4,26 +4,10 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"],
+    setupFiles: ["src/test/setupComponentTest.ts"],
     reporters: ["default", "junit"],
     outputFile: { junit: "test-results/junit.xml" },
-    projects: [
-      {
-        extends: true,
-        test: {
-          name: "unit",
-          environment: "node",
-          include: ["src/**/*.test.ts"],
-        },
-      },
-      {
-        extends: true,
-        test: {
-          name: "component",
-          environment: "jsdom",
-          include: ["src/**/*.test.tsx"],
-          setupFiles: ["src/test/setupComponentTest.ts"],
-        },
-      },
-    ],
   },
 });

@@ -1,6 +1,6 @@
-.PHONY: install-frontend-browser generate-worker-types lint check-deploy test-unit test-component-integration test-infrastructure-integration test-scenario check-dev-worker test-scenario-dev check-master-seed apply-master-seed check-d1-master-count check-d1-bookmark restore-d1 deploy-dev release
+.PHONY: install-frontend-browser generate-worker-types lint check-deploy test-backend test-master-seed test-frontend test-scenario check-local-runtime check-dev-worker test-scenario-dev check-master-seed apply-master-seed check-d1-master-count check-d1-bookmark restore-d1 deploy-dev release
 
-# リポジトリの外に残さないため、レイアウトの確認に使うブラウザをフロントエンドのフォルダの中に置く。
+# リポジトリの外に残さないため、シナリオテストに使うブラウザをフロントエンドのフォルダの中に置く。
 export PLAYWRIGHT_BROWSERS_PATH := $(CURDIR)/frontend/.playwright-browsers
 
 install-frontend-browser:
@@ -10,7 +10,7 @@ install-frontend-browser:
 generate-worker-types:
 	npm run types --prefix backend
 
-# Terraform の検査は、セットアップで初期化した状態ファイルの設定 (infra/environments/*/.terraform) と干渉しないよう、専用のデータフォルダを使う。
+# Terraform の検査は、既定のデータフォルダを使うとセットアップで初期化した状態ファイルの設定 (infra/environments/*/.terraform) と干渉するため、専用のデータフォルダを使う。
 lint: generate-worker-types
 	npm run lint
 	npm run typecheck --prefix backend
@@ -29,24 +29,25 @@ check-deploy:
 	npm run build --prefix frontend
 	cd backend && npx wrangler deploy --dry-run --env dev
 
-test-unit:
-	cd backend && npx vitest run --exclude "src/presentation/**" --exclude "src/adapter/ai/**" --exclude "src/main.test.ts" --exclude "src/adapter/database/d1*" --exclude "src/adapter/usage/durable*" --outputFile.junit=test-results/junit-unit.xml
-	cd frontend && npx vitest run --project unit --outputFile.junit=test-results/junit-unit.xml
+test-backend:
+	cd backend && npx vitest run --outputFile.junit=test-results/junit-backend.xml
 
-test-component-integration:
-	cd backend && npx vitest run src/presentation src/adapter/ai --outputFile.junit=test-results/junit-component-integration.xml
-	cd frontend && npx vitest run --project component --outputFile.junit=test-results/junit-component-integration.xml
-	cd frontend && npx playwright test
+# 実物を用意できないことと、仕様どおりに動かないことを区別できるように、テストの前に、実物を用意できることを確かめる。
+check-local-runtime:
+	cd backend && WRANGLER_LOG=error npx tsx scripts/check-local-runtime.ts
 
-test-infrastructure-integration:
-	cd backend && npx vitest run src/main.test.ts src/adapter/database/d1 src/adapter/usage/durable --outputFile.junit=test-results/junit-infrastructure-integration.xml
+test-master-seed: check-local-runtime
+	cd backend && npx vitest run -c vitest.command.config.ts
 
-test-scenario:
+test-frontend:
+	cd frontend && npx vitest run --outputFile.junit=test-results/junit-frontend.xml
+
+test-scenario: check-local-runtime
 	cd frontend && npx playwright test -c playwright.scenario.config.ts
 
 check-dev-worker:
-	$(if $(DEV_BASE_URL),,$(error DEV_BASE_URL に dev の Worker の公開 URL (https) を指定する))
-	curl --fail --silent --show-error --output /dev/null --max-time 30 $(DEV_BASE_URL)
+	$(if $(DEV_BASE_URL),,$(error DEV_BASE_URL が未指定で dev 環境のシナリオテストを始められないため、AI との接続は未確認。DEV_BASE_URL に dev の Worker の公開 URL (https) を指定する))
+	curl --fail --silent --show-error --output /dev/null --max-time 30 $(DEV_BASE_URL) || { echo 'dev の Worker に接続できず dev 環境のシナリオテストを始められないため、AI との接続は未確認。DEV_BASE_URL の値と dev へのデプロイの結果を確認する'; exit 1; }
 
 test-scenario-dev:
 	cd frontend && npx playwright test -c playwright.scenario-dev.config.ts
@@ -78,11 +79,14 @@ check-d1-bookmark:
 	$(call require_timestamp,check-d1-bookmark)
 	npx --prefix backend wrangler d1 time-travel info DB --env $(ENVIRONMENT) --config backend/wrangler.jsonc --timestamp $(TIMESTAMP)
 
+# 復元の取り消しは、復元の直前の時点を示すブックマークに戻すため、戻す時点を TIMESTAMP か BOOKMARK のどちらか一つで指定させる。引数 1: ターゲットの名前。
+require_restore_point = $(if $(filter 1,$(words $(TIMESTAMP) $(BOOKMARK))),,$(error TIMESTAMP (UTC の RFC 3339 形式) か BOOKMARK (復元の直前の時点を示すブックマーク) のどちらか一つを指定する (例: make $(1) ENVIRONMENT=prod BOOKMARK=00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebe04fc799)))
+
 restore-d1:
 	$(call require_environment,restore-d1)
-	$(call require_timestamp,restore-d1)
-	$(call confirm,$(ENVIRONMENT) の D1 を $(TIMESTAMP) の時点に復元する。復元した後の書き込みは失われる,$(ENVIRONMENT))
-	npx --prefix backend wrangler d1 time-travel restore DB --env $(ENVIRONMENT) --config backend/wrangler.jsonc --timestamp $(TIMESTAMP)
+	$(call require_restore_point,restore-d1)
+	$(call confirm,$(ENVIRONMENT) の D1 を $(or $(TIMESTAMP),$(BOOKMARK)) の時点に復元する。復元した後の書き込みは失われる,$(ENVIRONMENT))
+	npx --prefix backend wrangler d1 time-travel restore DB --env $(ENVIRONMENT) --config backend/wrangler.jsonc $(if $(BOOKMARK),--bookmark $(BOOKMARK),--timestamp $(TIMESTAMP))
 
 deploy-dev:
 	gh workflow run deploy-dev.yml --ref main
