@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { createBrowserNavigationHistory } from "./adapter/browserNavigationHistory";
 import { createBrowserPrinter } from "./adapter/browserPrinter";
 import { createHttpDiagnosisApi } from "./adapter/httpDiagnosisApi";
 import { createMermaidDiagramRenderer } from "./adapter/mermaidDiagramRenderer";
@@ -16,6 +17,7 @@ createRoot(rootElement).render(
       dependencies={{
         api: createHttpDiagnosisApi(),
         sessionStore: createSessionStorageStore(() => window.sessionStorage),
+        navigationHistory: createBrowserNavigationHistory(() => window),
         diagramRenderer: createMermaidDiagramRenderer(),
         printer: createBrowserPrinter(),
       }}

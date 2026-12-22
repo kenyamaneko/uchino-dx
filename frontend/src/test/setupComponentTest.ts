@@ -14,6 +14,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   server.resetHandlers();
   window.sessionStorage.clear();
+  window.history.replaceState(null, "");
 });
 
 afterAll(() => server.close());

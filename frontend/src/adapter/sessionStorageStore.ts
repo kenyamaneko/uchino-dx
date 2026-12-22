@@ -1,8 +1,8 @@
 import { type GeneratedQuestion, NO_PROPOSAL_REASONS } from "@uchino-dx/api-contract";
 import { z } from "zod";
 import { SESSION_STORAGE_KEY, SESSION_STORAGE_VERSION } from "../constants/storage";
-import { INPUT_STEPS } from "../domain/draft";
 import type { SessionStore, StoredSession } from "../port/sessionStore";
+import { inputStepSchema } from "./inputStepSchema";
 
 const systemizationSchema = z.object({
   paperAndVerbalPercent: z.number(),
@@ -33,11 +33,7 @@ const questionSchema: z.ZodType<GeneratedQuestion> = z.object({
 });
 
 const draftSchema = z.object({
-  step: z.union([
-    z.literal(INPUT_STEPS.businessOverview),
-    z.literal(INPUT_STEPS.businessDivision),
-    z.literal(INPUT_STEPS.indirectDepartment),
-  ]),
+  step: inputStepSchema,
   industryId: z.string(),
   businessId: z.string(),
   strengths: z.array(z.string()),

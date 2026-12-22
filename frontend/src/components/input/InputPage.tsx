@@ -16,7 +16,6 @@ import {
   selectBusiness,
   setCurrentProcess,
   setQuestions,
-  setStep,
   setStrength,
   setStrengthAnswer,
   toggleForm,
@@ -72,6 +71,12 @@ function findInvalidInput(panel: HTMLElement, selector: string): HTMLInputElemen
 export function InputPage(props: {
   readonly draft: InputDraft;
   readonly updateDraft: (update: (draft: InputDraft) => InputDraft) => void;
+  /** 次のステップへ進む。履歴にも積む。 */
+  readonly onMoveToStep: (step: InputStep) => void;
+  /** 一つ前のステップへ戻る。 */
+  readonly onBack: () => void;
+  /** 質問の生成中か診断の送信中かが変わったときに呼ぶ。 */
+  readonly onBusyChange: (isBusy: boolean) => void;
   readonly onCompleted: (diagnosis: StoredDiagnosisResult) => void;
 }) {
   const { draft } = props;
@@ -115,6 +120,12 @@ export function InputPage(props: {
   const selected = listSelectedProcesses(draft, candidates);
   const currentProcess = selected.find((process) => process.id === draft.currentProcessId) ?? selected[0];
   const isBusy = busyMessage !== "";
+  const { onBusyChange } = props;
+
+  useEffect(() => {
+    onBusyChange(isBusy);
+    return () => onBusyChange(false);
+  }, [isBusy, onBusyChange]);
 
   function replaceDraft(next: InputDraft): void {
     props.updateDraft(() => next);
@@ -184,11 +195,9 @@ export function InputPage(props: {
         const firstProcess = selected[0];
         props.updateDraft((current) => {
           const withQuestions = setQuestions(current, questions);
-          return setStep(
-            firstProcess ? setCurrentProcess(withQuestions, firstProcess.id) : withQuestions,
-            INPUT_STEPS.businessDivision,
-          );
+          return firstProcess ? setCurrentProcess(withQuestions, firstProcess.id) : withQuestions;
         });
+        props.onMoveToStep(INPUT_STEPS.businessDivision);
       } catch (error) {
         console.warn("質問を生成できなかった", { error });
         setFailureMessage(describeProgressFailure(error));
@@ -245,7 +254,7 @@ export function InputPage(props: {
     if (draft.step === INPUT_STEPS.businessOverview) void goToDivisionStep();
     if (draft.step === INPUT_STEPS.businessDivision) {
       if (reportInvalidInput(NUMBER_INPUT_SELECTOR)) return;
-      if (areAllProcessesAnswered(draft, selected)) replaceDraft(setStep(draft, INPUT_STEPS.indirectDepartment));
+      if (areAllProcessesAnswered(draft, selected)) props.onMoveToStep(INPUT_STEPS.indirectDepartment);
     }
     if (draft.step === INPUT_STEPS.indirectDepartment) void submitDraft();
   }
@@ -253,7 +262,7 @@ export function InputPage(props: {
   function handleBack(): void {
     setErrors(NO_ERRORS);
     setFailureMessage("");
-    if (draft.step > INPUT_STEPS.businessOverview) replaceDraft(setStep(draft, (draft.step - 1) as InputStep));
+    if (draft.step > INPUT_STEPS.businessOverview) props.onBack();
   }
 
   const isNextDisabled =
