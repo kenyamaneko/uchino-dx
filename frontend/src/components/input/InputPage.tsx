@@ -1,9 +1,4 @@
-import type {
-  BusinessChoicesResponse,
-  DiagnosisInputResponse,
-  IndirectTaskItem,
-  ProcessItem,
-} from "@uchino-dx/api-contract";
+import type { BusinessChoicesResponse, DiagnosisInputResponse, ProcessItem } from "@uchino-dx/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { FORM_GROUP_LABELS, INPUT_STEP_NAMES } from "../../constants/labels";
 import { listCandidateProcesses, listNeededFormGroups, listNeededForms } from "../../domain/candidates";
@@ -14,7 +9,6 @@ import {
   type InputStep,
   listEnteredStrengths,
   selectBusiness,
-  setCurrentProcess,
   setQuestions,
   setStrength,
   setStrengthAnswer,
@@ -24,27 +18,27 @@ import {
   updateIndirectTaskAnswer,
   updateProcessAnswer,
 } from "../../domain/draft";
-import { areAllProcessesAnswered, listSelectedProcesses, listValueCreationProcessIds } from "../../domain/progress";
+import { listSelectedProcesses, listUnansweredTaskIds, listValueCreationProcessIds } from "../../domain/progress";
 import type { StoredDiagnosisResult } from "../../domain/report";
 import { useAsyncResource } from "../../hooks/useAsyncResource";
 import { useDependencies } from "../../state/dependencies";
 import { ensureQuestions } from "../../usecase/ensureQuestions";
-import { submitDiagnosis } from "../../usecase/submitDiagnosis";
 import { describeProgressFailure } from "../common/describeFailure";
 import { ResourceGate } from "../common/ResourceGate";
 import { StatusMessage } from "../common/StatusMessage";
+import { AnswerProgress } from "./AnswerSection";
 import { BusinessDivisionStep } from "./BusinessDivisionStep";
 import { BusinessOverviewStep, type OverviewErrors } from "./BusinessOverviewStep";
 import { IndirectDepartmentStep } from "./IndirectDepartmentStep";
 import { StepIndicator } from "./StepIndicator";
+import { WorkloadComparison } from "./WorkloadComparison";
 
-const NUMBER_INPUT_SELECTOR = 'input[type="number"]';
 const ANY_INPUT_SELECTOR = "input, textarea, select";
 
-const BUSINESS_DETAILS_NOT_LOADED_MESSAGE = "選んだビジネスの業務を読み込めていません。読み込み直してください。";
-const BUSINESS_REQUIRED_MESSAGE = "ビジネスを選択してください。";
-const STRENGTH_REQUIRED_MESSAGE = "お客様が自社を選ぶ理由を具体的に入力してください";
-const BUSINESS_CHANGED_DISCARDED_MESSAGE = "ビジネスを変えたため、形態の選択と、選んだ業務・回答を破棄しました。";
+const BUSINESS_DETAILS_NOT_LOADED_MESSAGE = "業務の候補を読み込めていません。読み込み直してください。";
+const BUSINESS_REQUIRED_MESSAGE = "小分類を選択してください。";
+const STRENGTH_REQUIRED_MESSAGE = "お客様が貴社を選ぶ理由を具体的に入力してください";
+const BUSINESS_CHANGED_DISCARDED_MESSAGE = "小分類を変更したため、形態の選択と、選んだ業務・回答を破棄しました。";
 const FORM_CHANGED_DISCARDED_MESSAGE = "形態の選択を変えたため、対象外になった業務の選択と回答を破棄しました。";
 const NO_PROCESS_SELECTED_MESSAGE = "事業概要で選択した業務はありません。";
 const GENERATING_QUESTIONS_MESSAGE = "質問を作成しています。しばらくお待ちください";
@@ -59,15 +53,16 @@ const NO_ERRORS: OverviewErrors = { business: "", forms: "", strength: "" };
 
 const STEP_DESCRIPTIONS: Record<InputStep, string> = {
   [INPUT_STEPS.businessOverview]: "貴社の事業に近い業種を選択してください。",
-  [INPUT_STEPS.businessDivision]: "すべての業務に回答してください。",
-  [INPUT_STEPS.indirectDepartment]: "自社で発生する間接部門の業務を選択し、業務ごとに回答してください。",
+  [INPUT_STEPS.businessDivision]: "",
+  [INPUT_STEPS.indirectDepartment]: "貴社で行っている間接部門の業務を選択してください。",
+  [INPUT_STEPS.cost]: "",
 };
 
 function findInvalidInput(panel: HTMLElement, selector: string): HTMLInputElement | undefined {
   return [...panel.querySelectorAll<HTMLInputElement>(selector)].find((input) => !input.checkValidity());
 }
 
-/** 診断の入力画面。事業概要、事業部門、間接部門の3ステップで入力し、診断を送る。 */
+/** 診断の入力画面。4ステップで入力し、診断を送る。 */
 export function InputPage(props: {
   readonly draft: InputDraft;
   readonly updateDraft: (update: (draft: InputDraft) => InputDraft) => void;
@@ -95,14 +90,14 @@ export function InputPage(props: {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const isFirstRender = useRef(true);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: ステップか業務が変わったときだけ見出しに移る
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ステップが変わったときだけ見出しに移る
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
     headingRef.current?.focus();
-  }, [draft.step, draft.currentProcessId]);
+  }, [draft.step]);
 
   const choicesData: BusinessChoicesResponse | undefined =
     choices.state.status === "loaded" ? choices.state.data : undefined;
@@ -118,7 +113,18 @@ export function InputPage(props: {
       )
     : [];
   const selected = listSelectedProcesses(draft, candidates);
-  const currentProcess = selected.find((process) => process.id === draft.currentProcessId) ?? selected[0];
+  const selectedIndirectTasks =
+    indirectTasks.state.status === "loaded"
+      ? indirectTasks.state.data.filter((task) => draft.selectedIndirectTaskIds.includes(task.id))
+      : [];
+  const isDivision = draft.step === INPUT_STEPS.businessDivision;
+  const isIndirect = draft.step === INPUT_STEPS.indirectDepartment;
+  const isCost = draft.step === INPUT_STEPS.cost;
+  const unanswered = listUnansweredTaskIds(draft, { processes: selected, indirectTasks: selectedIndirectTasks });
+  const showProgress =
+    (isDivision && inputData !== undefined) || (isIndirect && indirectTasks.state.status === "loaded");
+  const total = isDivision ? selected.length : selectedIndirectTasks.length;
+  const firstUnanswered = unanswered.values().next().value;
   const isBusy = busyMessage !== "";
   const { onBusyChange } = props;
 
@@ -192,11 +198,7 @@ export function InputPage(props: {
     await runExclusive(GENERATING_QUESTIONS_MESSAGE, async () => {
       try {
         const questions = await ensureQuestions({ api, draft, valueCreationProcessIds });
-        const firstProcess = selected[0];
-        props.updateDraft((current) => {
-          const withQuestions = setQuestions(current, questions);
-          return firstProcess ? setCurrentProcess(withQuestions, firstProcess.id) : withQuestions;
-        });
+        props.updateDraft((current) => setQuestions(current, questions));
         props.onMoveToStep(INPUT_STEPS.businessDivision);
       } catch (error) {
         console.warn("質問を生成できなかった", { error });
@@ -213,10 +215,14 @@ export function InputPage(props: {
     return invalid !== undefined;
   }
 
-  function moveProcess(offset: number): void {
-    if (!currentProcess || reportInvalidInput(NUMBER_INPUT_SELECTOR)) return;
-    const target = selected[selected.findIndex((process) => process.id === currentProcess.id) + offset];
-    if (target) props.updateDraft((current) => setCurrentProcess(current, target.id));
+  function focusUnanswered(): void {
+    const question = document
+      .getElementById(`answer-${firstUnanswered}`)
+      ?.querySelector<HTMLElement>('[data-unanswered="true"]');
+    const target =
+      question?.querySelector("textarea") ?? question?.querySelector<HTMLInputElement>('input[type="radio"]');
+    target?.focus({ preventScroll: true });
+    question?.scrollIntoView({ block: "center" });
   }
 
   async function submitDraft(): Promise<void> {
@@ -225,17 +231,15 @@ export function InputPage(props: {
       setFailureMessage(BUSINESS_DETAILS_NOT_LOADED_MESSAGE);
       return;
     }
-    if (reportInvalidInput(ANY_INPUT_SELECTOR)) return;
     const tasks = {
       processes: selected,
-      indirectTasks: indirectTasks.state.data.filter((task) => draft.selectedIndirectTaskIds.includes(task.id)),
+      indirectTasks: selectedIndirectTasks,
     };
     await runExclusive(DIAGNOSING_MESSAGE, async () => {
       try {
-        const submitted = await submitDiagnosis({ api, draft, tasks });
+        const response = await api.diagnose(draft, tasks);
         props.onCompleted({
-          response: submitted.response,
-          links: submitted.links,
+          response,
           context: {
             businessName: business.name,
             processes: selected.map(({ id, name, diagnosisType }) => ({ id, name, diagnosisType })),
@@ -252,11 +256,11 @@ export function InputPage(props: {
   function handleNext(): void {
     setErrors(NO_ERRORS);
     if (draft.step === INPUT_STEPS.businessOverview) void goToDivisionStep();
-    if (draft.step === INPUT_STEPS.businessDivision) {
-      if (reportInvalidInput(NUMBER_INPUT_SELECTOR)) return;
-      if (areAllProcessesAnswered(draft, selected)) props.onMoveToStep(INPUT_STEPS.indirectDepartment);
+    if (isDivision || isIndirect) {
+      if (reportInvalidInput(ANY_INPUT_SELECTOR)) return;
+      props.onMoveToStep(isDivision ? INPUT_STEPS.indirectDepartment : INPUT_STEPS.cost);
     }
-    if (draft.step === INPUT_STEPS.indirectDepartment) void submitDraft();
+    if (isCost) void submitDraft();
   }
 
   function handleBack(): void {
@@ -267,26 +271,32 @@ export function InputPage(props: {
 
   const isNextDisabled =
     isBusy ||
-    (draft.step === INPUT_STEPS.businessDivision && (!inputData || !areAllProcessesAnswered(draft, selected)));
+    unanswered.size > 0 ||
+    (isDivision && !inputData) ||
+    ((isIndirect || isCost) && indirectTasks.state.status !== "loaded") ||
+    (isCost && (!business || !inputData));
   const description =
     draft.step === INPUT_STEPS.businessDivision && inputData && selected.length === 0
       ? NO_PROCESS_SELECTED_MESSAGE
       : STEP_DESCRIPTIONS[draft.step];
-  const currentPosition = currentProcess ? selected.findIndex((process) => process.id === currentProcess.id) : -1;
 
   return (
     <main className="page-main">
-      <div className="page-title">
-        <h1>診断の入力</h1>
-        <p className="description">貴社の事業と、普段の業務について教えてください。</p>
-      </div>
+      <h1 className="visually-hidden">診断の入力</h1>
       <StepIndicator step={draft.step} />
       <section className="panel" aria-labelledby="step-title">
         <div className="panel__body" ref={panelRef}>
           <h2 id="step-title" ref={headingRef} tabIndex={-1}>
             {INPUT_STEP_NAMES[draft.step]}
           </h2>
-          <p className="description">{description}</p>
+          {draft.step === INPUT_STEPS.businessOverview ? (
+            <div>
+              <h3>業種</h3>
+              <p className="description">{description}</p>
+            </div>
+          ) : description ? (
+            <p className="description">{description}</p>
+          ) : null}
           {draft.step === INPUT_STEPS.businessOverview ? (
             <ResourceGate state={choices.state} label="業種の選択肢" onRetry={choices.reload}>
               {(data) => (
@@ -312,16 +322,11 @@ export function InputPage(props: {
           ) : null}
           {draft.step === INPUT_STEPS.businessDivision ? (
             <ResourceGate state={diagnosisInput.state} label="事業部門の業務の候補" onRetry={diagnosisInput.reload}>
-              {(data) => (
+              {() => (
                 <BusinessDivisionStep
                   draft={draft}
-                  input={data}
                   selected={selected}
-                  currentProcess={currentProcess}
-                  onSelectProcess={(processId) => {
-                    if (reportInvalidInput(NUMBER_INPUT_SELECTOR)) return;
-                    replaceDraft(setCurrentProcess(draft, processId));
-                  }}
+                  unanswered={unanswered}
                   onChangeStrengthAnswer={(processId, strength, answer) =>
                     replaceDraft(setStrengthAnswer(draft, processId, strength, answer))
                   }
@@ -332,17 +337,48 @@ export function InputPage(props: {
               )}
             </ResourceGate>
           ) : null}
-          {draft.step === INPUT_STEPS.indirectDepartment ? (
+          {isIndirect ? (
             <ResourceGate state={indirectTasks.state} label="間接業務の一覧" onRetry={indirectTasks.reload}>
-              {(data: readonly IndirectTaskItem[]) => (
+              {(tasks) => (
                 <IndirectDepartmentStep
                   draft={draft}
-                  tasks={data}
+                  tasks={tasks}
+                  selected={selectedIndirectTasks}
+                  unanswered={unanswered}
                   onToggleTask={(taskId, isChecked) => replaceDraft(toggleIndirectTask(draft, taskId, isChecked))}
                   onChangeAnswer={(taskId, update) =>
                     props.updateDraft((current) => updateIndirectTaskAnswer(current, taskId, update))
                   }
                 />
+              )}
+            </ResourceGate>
+          ) : null}
+          {isCost ? (
+            <ResourceGate state={choices.state} label="業種の選択肢" onRetry={choices.reload}>
+              {() => (
+                <ResourceGate state={indirectTasks.state} label="間接業務の一覧" onRetry={indirectTasks.reload}>
+                  {() => (
+                    <ResourceGate
+                      state={diagnosisInput.state}
+                      label="事業部門の業務の候補"
+                      onRetry={diagnosisInput.reload}
+                    >
+                      {() => (
+                        <WorkloadComparison
+                          draft={draft}
+                          processes={selected}
+                          indirectTasks={selectedIndirectTasks}
+                          onChangeProcessAnswer={(processId, update) =>
+                            props.updateDraft((current) => updateProcessAnswer(current, processId, update))
+                          }
+                          onChangeIndirectAnswer={(taskId, update) =>
+                            props.updateDraft((current) => updateIndirectTaskAnswer(current, taskId, update))
+                          }
+                        />
+                      )}
+                    </ResourceGate>
+                  )}
+                </ResourceGate>
               )}
             </ResourceGate>
           ) : null}
@@ -358,32 +394,25 @@ export function InputPage(props: {
           >
             ← 戻る
           </button>
-          <div className="panel__actions">
-            {draft.step === INPUT_STEPS.businessDivision && selected.length > 0 ? (
-              <>
-                <button
-                  type="button"
-                  className="button button--secondary"
-                  disabled={currentPosition <= 0}
-                  onClick={() => moveProcess(-1)}
-                >
-                  ← 前の業務へ
-                </button>
-                <button
-                  type="button"
-                  className="button button--secondary"
-                  disabled={currentPosition >= selected.length - 1}
-                  onClick={() => moveProcess(1)}
-                >
-                  次の業務へ →
-                </button>
-              </>
-            ) : null}
-            <button type="button" className="button button--primary" disabled={isNextDisabled} onClick={handleNext}>
-              {draft.step === INPUT_STEPS.indirectDepartment ? "診断する" : "次へ →"}
-            </button>
-          </div>
+          {firstUnanswered ? (
+            <p className="unanswered-notice">
+              <a
+                href={`#answer-${firstUnanswered}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  focusUnanswered();
+                }}
+              >
+                未回答の質問
+              </a>
+              があります
+            </p>
+          ) : null}
+          <button type="button" className="button button--primary" disabled={isNextDisabled} onClick={handleNext}>
+            {isCost ? "診断する" : "次へ →"}
+          </button>
         </div>
+        {showProgress ? <AnswerProgress step={draft.step} total={total} completed={total - unanswered.size} /> : null}
       </section>
     </main>
   );

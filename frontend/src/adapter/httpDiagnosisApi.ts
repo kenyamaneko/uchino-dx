@@ -8,16 +8,11 @@ import {
   type DiagnosisInputResponse,
   type GenerateQuestionsResponse,
   type IndirectTasksResponse,
-  type ReadProcessLinksResponse,
 } from "@uchino-dx/api-contract";
 import { MESSAGES } from "../constants/messages";
 import { ApiRequestError } from "../domain/apiError";
 import type { DiagnosisApi } from "../port/diagnosisApi";
-import {
-  buildDiagnoseRequest,
-  buildGenerateQuestionsRequest,
-  buildReadProcessLinksRequest,
-} from "./diagnosisRequestMapper";
+import { buildDiagnoseRequest, buildGenerateQuestionsRequest } from "./diagnosisRequestMapper";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
@@ -58,10 +53,6 @@ export function createHttpDiagnosisApi(): DiagnosisApi {
     diagnose: async (draft, tasks) => {
       const request = buildDiagnoseRequest(draft, tasks);
       return sendRequest<DiagnoseResponse>(API_PATHS.diagnoses, buildPostInit(request));
-    },
-    readProcessLinks: async (draft, tasks) => {
-      const request = buildReadProcessLinksRequest(draft, tasks);
-      return (await sendRequest<ReadProcessLinksResponse>(API_PATHS.processLinks, buildPostInit(request))).links;
     },
     getDailyLimitStatus: () => sendRequest<DailyLimitStatusResponse>(API_PATHS.dailyLimitStatus),
   };

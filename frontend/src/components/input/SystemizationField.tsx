@@ -16,6 +16,12 @@ const SYSTEMIZATION_METHOD_LABELS: Record<MixShareKind, string> = {
   system: "システム",
 };
 
+const SYSTEMIZATION_METHOD_COLORS: Record<MixShareKind, string> = {
+  paperAndVerbal: "var(--color-share-paper)",
+  spreadsheet: "var(--color-share-spreadsheet)",
+  system: "var(--color-share-system)",
+};
+
 const SHARE_KINDS = ["paperAndVerbal", "spreadsheet", "system"] as const satisfies readonly MixShareKind[];
 
 const BOUNDARY_INDEXES = [0, 1] as const satisfies readonly MixBoundaryIndex[];
@@ -45,7 +51,7 @@ function readShare(systemization: Systemization, kind: MixShareKind): number {
 }
 
 function ShareInput(props: {
-  readonly label: string;
+  readonly kind: MixShareKind;
   readonly value: number;
   readonly onCommit: (value: number) => void;
 }) {
@@ -62,7 +68,12 @@ function ShareInput(props: {
   return (
     <div className="share-input">
       <label className="share-input__label" htmlFor={inputId}>
-        {props.label}
+        <span
+          className="share-input__swatch"
+          style={{ backgroundColor: SYSTEMIZATION_METHOD_COLORS[props.kind] }}
+          aria-hidden="true"
+        />
+        {SYSTEMIZATION_METHOD_LABELS[props.kind]}
       </label>
       <span className="share-input__control">
         <input
@@ -102,7 +113,7 @@ export function SystemizationField(props: {
   const first = value.paperAndVerbalPercent;
   const second = first + value.spreadsheetPercent;
   const boundaries: readonly [number, number] = [first, second];
-  const track = `linear-gradient(to right, var(--color-share-paper) 0 ${first}%, var(--color-share-spreadsheet) ${first}% ${second}%, var(--color-share-system) ${second}% ${PERCENT_TOTAL}%)`;
+  const track = `linear-gradient(to right, ${SYSTEMIZATION_METHOD_COLORS.paperAndVerbal} 0 ${first}%, ${SYSTEMIZATION_METHOD_COLORS.spreadsheet} ${first}% ${second}%, ${SYSTEMIZATION_METHOD_COLORS.system} ${second}% ${PERCENT_TOTAL}%)`;
   const isUsageEnabled = canChooseSystemUsage(value);
   const isFirstRangeCovered = first === second && second === PERCENT_TOTAL;
 
@@ -130,7 +141,7 @@ export function SystemizationField(props: {
         {SHARE_KINDS.map((kind) => (
           <ShareInput
             key={kind}
-            label={SYSTEMIZATION_METHOD_LABELS[kind]}
+            kind={kind}
             value={readShare(value, kind)}
             onCommit={(share) => props.onChange(setShare(value, kind, share))}
           />

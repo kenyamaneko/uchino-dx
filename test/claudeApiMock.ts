@@ -1,4 +1,4 @@
-const REQUEST_KINDS = ["questions", "scores", "analyses", "targetProposals", "links"] as const;
+const REQUEST_KINDS = ["questions", "scores", "analyses", "targetProposals", "issueScores"] as const;
 const DUMMY_TEXT = "テスト用の文章";
 
 /** AI への要求の種類。出力のスキーマの最上位の項目名で表す。 */
@@ -21,12 +21,11 @@ export type ProductFitAnswer = {
 export type TargetProposalAnswer = {
   readonly summary?: string;
   readonly whatToDo?: string;
-  readonly implementationMethod?: string;
   readonly reason?: string;
   readonly benefit?: string;
   readonly productFits?: readonly ProductFitAnswer[];
   readonly candidateProductIds?: readonly string[];
-  readonly productConfirmation?: string;
+  readonly implementationConfirmation?: string;
 };
 
 /** 活用案 1 件。 */
@@ -34,17 +33,14 @@ export type UtilizationIdeaAnswer = {
   readonly productId: string;
   readonly processId: string;
   readonly idea: string;
-  readonly confirmations: readonly string[];
 };
-
-/** プロセスのつながり 1 本。 */
-export type ProcessLinkAnswer = { readonly fromProcessId: string; readonly toProcessId: string };
 
 /** 回答の内容の指定。対象ごとの内容は、対象の ID から決める。指定の無い項目は、基本の内容にする。 */
 export type ClaudeAnswerRules = {
   readonly strengthNumbers?: readonly number[] | undefined;
   readonly question?: (processId: string) => { readonly question: string; readonly answerExample: string } | undefined;
   readonly coreness: (processId: string) => number;
+  readonly issueDegree: (targetId: string) => number;
   readonly analysis?: (
     targetId: string,
   ) => { readonly problemSummary?: string; readonly productFits?: readonly ProductFitAnswer[] | undefined } | undefined;
@@ -55,7 +51,6 @@ export type ClaudeAnswerRules = {
       })
     | undefined;
   readonly utilizationIdeas?: readonly UtilizationIdeaAnswer[] | undefined;
-  readonly links?: readonly ProcessLinkAnswer[] | undefined;
 };
 
 type Target = { readonly ID: string };
@@ -64,6 +59,7 @@ type PromptContent = {
   readonly 強み?: readonly { readonly 番号: number }[];
   readonly 間接業務の対象?: readonly Target[];
   readonly 投資の対象?: readonly Target[];
+  readonly 困りごとのある業務?: readonly Target[];
 };
 
 function listIds(targets: readonly Target[] | undefined): string[] {
@@ -110,10 +106,9 @@ const ANSWER_BUILDERS: Record<ClaudeRequestKind, (content: PromptContent, rules:
       const specified = rules.targetProposal?.(targetId);
       return {
         targetId,
-        implementationMethod: specified?.implementationMethod ?? DUMMY_TEXT,
         candidateProductIds: specified?.candidateProductIds ?? [],
-        productConfirmation: specified?.productConfirmation ?? DUMMY_TEXT,
-        summary: specified?.summary ?? DUMMY_TEXT,
+        implementationConfirmation: specified?.implementationConfirmation ?? DUMMY_TEXT,
+        summary: specified?.summary ?? "テスト用の施策を実施する",
         whatToDo: specified?.whatToDo ?? DUMMY_TEXT,
         reason: specified?.reason ?? DUMMY_TEXT,
         benefit: specified?.benefit ?? DUMMY_TEXT,
@@ -122,7 +117,12 @@ const ANSWER_BUILDERS: Record<ClaudeRequestKind, (content: PromptContent, rules:
     }),
     utilizationIdeas: rules.utilizationIdeas ?? [],
   }),
-  links: (_content, rules) => ({ links: rules.links ?? [] }),
+  issueScores: (content, rules) => ({
+    issueScores: listIds(content.困りごとのある業務).map((targetId) => ({
+      targetId,
+      issueDegree: rules.issueDegree(targetId),
+    })),
+  }),
 };
 
 /** 要求が求めている回答の種類を読む。 */

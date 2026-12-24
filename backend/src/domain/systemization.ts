@@ -1,9 +1,15 @@
 import type { Systemization } from "./diagnosisAnswers";
 
-const PERCENT_PER_SCORE_UNIT = 10;
+const PERCENT_TOTAL = 100;
+const SYSTEMIZATION_WEIGHT = 60;
+const DATA_ANALYSIS_WEIGHT = 20;
+const DATA_LINKAGE_WEIGHT = 20;
 
-/** システム化状況の点数（最大30点）。システムの割合（%）÷10 ×（1＋データ分析の有無＋データ連携の有無）。 */
+/** システム化状況の点数（最大100点）。システムの割合に、システム化・分析・連携の配点を掛けて合計する。 */
 export function calculateSystemizationScore(systemization: Systemization): number {
-  const usageCount = Number(systemization.usesDataAnalysis) + Number(systemization.usesDataLinkage);
-  return (systemization.systemPercent / PERCENT_PER_SCORE_UNIT) * (1 + usageCount);
+  const weight =
+    SYSTEMIZATION_WEIGHT +
+    Number(systemization.usesDataAnalysis) * DATA_ANALYSIS_WEIGHT +
+    Number(systemization.usesDataLinkage) * DATA_LINKAGE_WEIGHT;
+  return (systemization.systemPercent * weight) / PERCENT_TOTAL;
 }

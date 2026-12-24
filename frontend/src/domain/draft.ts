@@ -9,12 +9,12 @@ import {
 import { listCandidateProcesses, listNeededForms } from "./candidates";
 import { buildQuestionKey } from "./questions";
 import { createInitialSystemization } from "./systemizationMix";
-import { createEmptyWorkloadDraft, type WorkloadDraft } from "./workload";
 
 export const INPUT_STEPS = {
   businessOverview: 0,
   businessDivision: 1,
   indirectDepartment: 2,
+  cost: 3,
 } as const;
 
 /** 入力画面のステップ。 */
@@ -28,14 +28,14 @@ export type IssueDraft = {
 
 /** 価値創出のプロセスの、強みごとの質問への回答。 */
 export type StrengthAnswerDraft = {
-  readonly mode: "text" | "unknown";
+  readonly mode: "unanswered" | "text" | "unknown";
   readonly text: string;
 };
 
 /** 業務ごとの回答。価値創出のプロセスでは、システム化状況だけを使う。 */
 export type TaskAnswerDraft = {
   readonly issue: IssueDraft;
-  readonly workload: WorkloadDraft;
+  readonly workloadDegree: number;
   readonly systemization: Systemization;
 };
 
@@ -47,7 +47,6 @@ export type InputDraft = {
   readonly strengths: readonly string[];
   readonly selectedFormIds: readonly string[];
   readonly selectedProcessIds: readonly string[];
-  readonly currentProcessId: string;
   readonly questions: readonly GeneratedQuestion[];
   readonly strengthAnswers: Readonly<Record<string, StrengthAnswerDraft>>;
   readonly processAnswers: Readonly<Record<string, TaskAnswerDraft>>;
@@ -70,7 +69,6 @@ export function createInitialDraft(): InputDraft {
     strengths: Array.from({ length: STRENGTH_MAX_COUNT }, () => ""),
     selectedFormIds: [],
     selectedProcessIds: [],
-    currentProcessId: "",
     questions: [],
     strengthAnswers: {},
     processAnswers: {},
@@ -83,7 +81,7 @@ export function createInitialDraft(): InputDraft {
 export function createEmptyTaskAnswer(): TaskAnswerDraft {
   return {
     issue: { status: "unanswered", detail: "" },
-    workload: createEmptyWorkloadDraft(),
+    workloadDegree: 0,
     systemization: createInitialSystemization(),
   };
 }
@@ -100,7 +98,7 @@ export function getTaskAnswer(answers: Readonly<Record<string, TaskAnswerDraft>>
 
 /** 強みの質問への回答。まだ入力していないときは自由記述で空。 */
 export function getStrengthAnswer(draft: InputDraft, processId: string, strength: string): StrengthAnswerDraft {
-  return draft.strengthAnswers[buildQuestionKey(processId, strength)] ?? { mode: "text", text: "" };
+  return draft.strengthAnswers[buildQuestionKey(processId, strength)] ?? { mode: "unanswered", text: "" };
 }
 
 /** 入力画面のステップを変える。 */
@@ -131,7 +129,6 @@ export function changeBusiness(draft: InputDraft, businessId: string): DraftChan
       businessId,
       selectedFormIds: [],
       selectedProcessIds: [],
-      currentProcessId: "",
       questions: [],
       strengthAnswers: {},
       processAnswers: {},
@@ -195,7 +192,6 @@ export function toggleForm(
       selectedFormIds,
       selectedProcessIds,
       processAnswers,
-      currentProcessId: selectedProcessIds.includes(draft.currentProcessId) ? draft.currentProcessId : "",
     },
     hasDiscardedInput,
   };
@@ -215,11 +211,6 @@ export function toggleIndirectTask(draft: InputDraft, indirectTaskId: string, is
     ? [...new Set([...draft.selectedIndirectTaskIds, indirectTaskId])]
     : draft.selectedIndirectTaskIds.filter((id) => id !== indirectTaskId);
   return { ...draft, selectedIndirectTaskIds };
-}
-
-/** 質問に答える固有プロセスを切り替える。 */
-export function setCurrentProcess(draft: InputDraft, processId: string): InputDraft {
-  return { ...draft, currentProcessId: processId };
 }
 
 /** 強みの質問への回答を書き換える。 */

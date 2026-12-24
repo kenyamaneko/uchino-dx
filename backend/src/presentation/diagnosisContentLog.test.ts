@@ -2,12 +2,7 @@ import { API_PATHS } from "@uchino-dx/api-contract";
 import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import { mockAi } from "../test/aiMock";
 import { MASTER_B_IDS, prepareDiagnosisMasterB } from "../test/diagnosisMasterB";
-import {
-  buildProcessLinksRequest,
-  buildQuestionsRequest,
-  SECRET_ANSWER,
-  SECRET_DIAGNOSE_REQUEST,
-} from "../test/diagnosisRequests";
+import { buildQuestionsRequest, SECRET_DIAGNOSE_REQUEST } from "../test/diagnosisRequests";
 import { recordLogs } from "../test/logRecorder";
 import { defineCase } from "../test/testCase";
 import { postApi } from "../test/workerApi";
@@ -49,7 +44,9 @@ describe("[クリティカルテスト]サーバーのログに診断内容を�
       steps: [
         {
           Given: "AI が「材料を発注する」の製品Aを、登録の無い根拠URLだけで適合と判定して候補に挙げるとき",
-          When: ["診断送信 API に、強み「秘伝の味」、回答「秘伝の仕込み」、困りごと「発注が漏れる」を指定して呼び出す"],
+          When: [
+            "診断送信 API に、強み「秘伝の味」、回答「秘伝の仕込み」、困りごと「発注が漏れる」(負担の度合い 50) を指定して呼び出す",
+          ],
           Then: "Warn ログ「AI が挙げた候補製品または活用案が条件を満たさないため、診断結果から除いた」が出力され、ログに「秘伝の味」「秘伝の仕込み」「発注が漏れる」が含まれない",
         },
       ],
@@ -81,7 +78,9 @@ describe("[クリティカルテスト]サーバーのログに診断内容を�
       steps: [
         {
           Given: "AI を利用できないとき",
-          When: ["診断送信 API に、強み「秘伝の味」、回答「秘伝の仕込み」、困りごと「発注が漏れる」を指定して呼び出す"],
+          When: [
+            "診断送信 API に、強み「秘伝の味」、回答「秘伝の仕込み」、困りごと「発注が漏れる」(負担の度合い 50) を指定して呼び出す",
+          ],
           Then: "Error ログ「AI を呼び出せなかった」が出力され、ログに「秘伝の味」「秘伝の仕込み」「発注が漏れる」が含まれない",
         },
       ],
@@ -96,30 +95,6 @@ describe("[クリティカルテスト]サーバーのログに診断内容を�
       expect(logs.readAll()).not.toContain("秘伝の味");
       expect(logs.readAll()).not.toContain("秘伝の仕込み");
       expect(logs.readAll()).not.toContain("発注が漏れる");
-    },
-  );
-
-  defineCase(
-    {
-      steps: [
-        {
-          Given: "AI を利用できないとき",
-          When: [
-            "プロセスのつながりの読み取り API に、「製法を決める」の強み「秘伝の味」の回答「秘伝の仕込み」と「材料を発注する」を指定して呼び出す",
-          ],
-          Then: "Error ログ「AI を呼び出せなかった」が出力され、ログに「秘伝の味」「秘伝の仕込み」が含まれない",
-        },
-      ],
-    },
-    async () => {
-      mockAi().makeUnavailable();
-      const logs = recordLogs();
-
-      await postApi(API_PATHS.processLinks, buildProcessLinksRequest(SECRET_ANSWER));
-
-      expect(logs.readErrors()).toContain("AI を呼び出せなかった");
-      expect(logs.readAll()).not.toContain("秘伝の味");
-      expect(logs.readAll()).not.toContain("秘伝の仕込み");
     },
   );
 

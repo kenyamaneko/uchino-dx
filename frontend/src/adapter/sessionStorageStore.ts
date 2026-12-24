@@ -1,4 +1,10 @@
-import { type GeneratedQuestion, NO_PROPOSAL_REASONS } from "@uchino-dx/api-contract";
+import {
+  type GeneratedQuestion,
+  ISSUE_DEGREE_MAX,
+  NO_PROPOSAL_REASONS,
+  WORKLOAD_DEGREE_MAX,
+  WORKLOAD_DEGREE_STEP,
+} from "@uchino-dx/api-contract";
 import { z } from "zod";
 import { SESSION_STORAGE_KEY, SESSION_STORAGE_VERSION } from "../constants/storage";
 import type { SessionStore, StoredSession } from "../port/sessionStore";
@@ -21,7 +27,7 @@ const systemizationResultSchema = z.object({
 
 const taskAnswerSchema = z.object({
   issue: z.object({ status: z.enum(["unanswered", "yes", "no"]), detail: z.string() }),
-  workload: z.object({ dedicated: z.string(), concurrent: z.string(), concurrentTimeShare: z.string() }),
+  workloadDegree: z.number().int().min(0).max(WORKLOAD_DEGREE_MAX).multipleOf(WORKLOAD_DEGREE_STEP),
   systemization: systemizationSchema,
 });
 
@@ -39,17 +45,19 @@ const draftSchema = z.object({
   strengths: z.array(z.string()),
   selectedFormIds: z.array(z.string()),
   selectedProcessIds: z.array(z.string()),
-  currentProcessId: z.string(),
   questions: z.array(questionSchema),
-  strengthAnswers: z.record(z.string(), z.object({ mode: z.enum(["text", "unknown"]), text: z.string() })),
+  strengthAnswers: z.record(
+    z.string(),
+    z.object({ mode: z.enum(["unanswered", "text", "unknown"]), text: z.string() }),
+  ),
   processAnswers: z.record(z.string(), taskAnswerSchema),
   selectedIndirectTaskIds: z.array(z.string()),
   indirectTaskAnswers: z.record(z.string(), taskAnswerSchema),
 });
 
 const laborSavingResultFields = {
-  fullTimeEquivalent: z.number().nullable(),
-  notIntroducedFullTimeEquivalent: z.number().nullable(),
+  workloadDegree: z.number().int().min(0).max(WORKLOAD_DEGREE_MAX).multipleOf(WORKLOAD_DEGREE_STEP),
+  issueDegree: z.literal([0, 1, 2, ISSUE_DEGREE_MAX]),
   systemization: systemizationResultSchema,
   isProposalTarget: z.boolean(),
 };
@@ -78,10 +86,9 @@ const proposalSchema = z.object({
   whatToDo: z.string(),
   reason: z.string(),
   benefit: z.string(),
-  implementationMethod: z.string(),
   problemSummary: z.string().nullable(),
   candidateProducts: z.array(candidateProductSchema),
-  productConfirmation: z.string(),
+  implementationConfirmation: z.string(),
 });
 
 const responseSchema = z.object({
@@ -104,7 +111,6 @@ const responseSchema = z.object({
       processId: z.string(),
       processName: z.string(),
       idea: z.string(),
-      confirmations: z.array(z.string()),
     }),
   ),
   hasExcludedCandidatesOrIdeas: z.boolean(),
@@ -112,7 +118,6 @@ const responseSchema = z.object({
 
 const diagnosisSchema = z.object({
   response: responseSchema,
-  links: z.array(z.object({ fromProcessId: z.string(), toProcessId: z.string() })).nullable(),
   context: z.object({
     businessName: z.string(),
     processes: z.array(

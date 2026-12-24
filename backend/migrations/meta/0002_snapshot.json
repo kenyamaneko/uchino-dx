@@ -1,0 +1,923 @@
+{
+  "id": "bb179729-a67f-4dd3-b6b2-a0aa41e53f3f",
+  "prevId": "f1b3a78e-78e1-4a34-b717-08d1f79bc697",
+  "version": "6",
+  "dialect": "sqlite",
+  "tables": {
+    "business": {
+      "name": "business",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "business_model_id": {
+          "name": "business_model_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "industry_id": {
+          "name": "industry_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "has_sales_form": {
+          "name": "has_sales_form",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "has_contract_form": {
+          "name": "has_contract_form",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_order": {
+          "name": "display_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "business_name_unique": {
+          "name": "business_name_unique",
+          "columns": [
+            "name"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "business_business_model_id_business_model_id_fk": {
+          "name": "business_business_model_id_business_model_id_fk",
+          "tableFrom": "business",
+          "columnsFrom": [
+            "business_model_id"
+          ],
+          "tableTo": "business_model",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "business_industry_id_industry_id_fk": {
+          "name": "business_industry_id_industry_id_fk",
+          "tableFrom": "business",
+          "columnsFrom": [
+            "industry_id"
+          ],
+          "tableTo": "industry",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "business_has_sales_form_check": {
+          "name": "business_has_sales_form_check",
+          "value": "\"business\".\"has_sales_form\" IN (0, 1)"
+        },
+        "business_has_contract_form_check": {
+          "name": "business_has_contract_form_check",
+          "value": "\"business\".\"has_contract_form\" IN (0, 1)"
+        }
+      }
+    },
+    "business_form": {
+      "name": "business_form",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "form_group": {
+          "name": "form_group",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_order": {
+          "name": "display_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "business_form_group_name_unique": {
+          "name": "business_form_group_name_unique",
+          "columns": [
+            "form_group",
+            "name"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "business_form_group_check": {
+          "name": "business_form_group_check",
+          "value": "\"business_form\".\"form_group\" IN ('sales', 'contract')"
+        }
+      }
+    },
+    "business_model": {
+      "name": "business_model",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_order": {
+          "name": "display_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "business_model_name_unique": {
+          "name": "business_model_name_unique",
+          "columns": [
+            "name"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "business_product": {
+      "name": "business_product",
+      "columns": {
+        "business_id": {
+          "name": "business_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "capability_summary": {
+          "name": "capability_summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "business_product_business_id_business_id_fk": {
+          "name": "business_product_business_id_business_id_fk",
+          "tableFrom": "business_product",
+          "columnsFrom": [
+            "business_id"
+          ],
+          "tableTo": "business",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "business_product_product_id_product_id_fk": {
+          "name": "business_product_product_id_product_id_fk",
+          "tableFrom": "business_product",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "tableTo": "product",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "business_product_business_id_product_id_pk": {
+          "columns": [
+            "business_id",
+            "product_id"
+          ],
+          "name": "business_product_business_id_product_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "business_product_evidence_url": {
+      "name": "business_product_evidence_url",
+      "columns": {
+        "business_id": {
+          "name": "business_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sequence_number": {
+          "name": "sequence_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "business_product_evidence_url_business_id_product_id_business_product_business_id_product_id_fk": {
+          "name": "business_product_evidence_url_business_id_product_id_business_product_business_id_product_id_fk",
+          "tableFrom": "business_product_evidence_url",
+          "columnsFrom": [
+            "business_id",
+            "product_id"
+          ],
+          "tableTo": "business_product",
+          "columnsTo": [
+            "business_id",
+            "product_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "business_product_evidence_url_business_id_product_id_sequence_number_pk": {
+          "columns": [
+            "business_id",
+            "product_id",
+            "sequence_number"
+          ],
+          "name": "business_product_evidence_url_business_id_product_id_sequence_number_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "business_product_evidence_url_sequence_number_check": {
+          "name": "business_product_evidence_url_sequence_number_check",
+          "value": "\"business_product_evidence_url\".\"sequence_number\" >= 1"
+        }
+      }
+    },
+    "indirect_product": {
+      "name": "indirect_product",
+      "columns": {
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "indirect_product_category_id": {
+          "name": "indirect_product_category_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "capability_summary": {
+          "name": "capability_summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evidence_url": {
+          "name": "evidence_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "indirect_product_product_id_product_id_fk": {
+          "name": "indirect_product_product_id_product_id_fk",
+          "tableFrom": "indirect_product",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "tableTo": "product",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "indirect_product_indirect_product_category_id_indirect_product_category_id_fk": {
+          "name": "indirect_product_indirect_product_category_id_indirect_product_category_id_fk",
+          "tableFrom": "indirect_product",
+          "columnsFrom": [
+            "indirect_product_category_id"
+          ],
+          "tableTo": "indirect_product_category",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "indirect_product_product_id_indirect_product_category_id_pk": {
+          "columns": [
+            "product_id",
+            "indirect_product_category_id"
+          ],
+          "name": "indirect_product_product_id_indirect_product_category_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "indirect_product_category": {
+      "name": "indirect_product_category",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "indirect_product_category_name_unique": {
+          "name": "indirect_product_category_name_unique",
+          "columns": [
+            "name"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "indirect_task": {
+      "name": "indirect_task",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "check_content": {
+          "name": "check_content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "adoption_ease_rank": {
+          "name": "adoption_ease_rank",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_order": {
+          "name": "display_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "indirect_task_name_unique": {
+          "name": "indirect_task_name_unique",
+          "columns": [
+            "name"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        },
+        "indirect_task_adoption_ease_rank_unique": {
+          "name": "indirect_task_adoption_ease_rank_unique",
+          "columns": [
+            "adoption_ease_rank"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "indirect_task_adoption_ease_rank_check": {
+          "name": "indirect_task_adoption_ease_rank_check",
+          "value": "\"indirect_task\".\"adoption_ease_rank\" >= 1"
+        }
+      }
+    },
+    "industry": {
+      "name": "industry",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "industry_code_unique": {
+          "name": "industry_code_unique",
+          "columns": [
+            "code"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        },
+        "industry_name_unique": {
+          "name": "industry_name_unique",
+          "columns": [
+            "name"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "process": {
+      "name": "process",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "stage_id": {
+          "name": "stage_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "diagnosis_type": {
+          "name": "diagnosis_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_order": {
+          "name": "display_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "process_business_name_unique": {
+          "name": "process_business_name_unique",
+          "columns": [
+            "business_id",
+            "name"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        },
+        "process_business_display_order_unique": {
+          "name": "process_business_display_order_unique",
+          "columns": [
+            "business_id",
+            "display_order"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "process_business_id_business_id_fk": {
+          "name": "process_business_id_business_id_fk",
+          "tableFrom": "process",
+          "columnsFrom": [
+            "business_id"
+          ],
+          "tableTo": "business",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "process_stage_id_stage_id_fk": {
+          "name": "process_stage_id_stage_id_fk",
+          "tableFrom": "process",
+          "columnsFrom": [
+            "stage_id"
+          ],
+          "tableTo": "stage",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "process_diagnosis_type_check": {
+          "name": "process_diagnosis_type_check",
+          "value": "\"process\".\"diagnosis_type\" IN ('value_creation', 'labor_saving')"
+        }
+      }
+    },
+    "process_form": {
+      "name": "process_form",
+      "columns": {
+        "process_id": {
+          "name": "process_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "business_form_id": {
+          "name": "business_form_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "process_form_process_id_process_id_fk": {
+          "name": "process_form_process_id_process_id_fk",
+          "tableFrom": "process_form",
+          "columnsFrom": [
+            "process_id"
+          ],
+          "tableTo": "process",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "process_form_business_form_id_business_form_id_fk": {
+          "name": "process_form_business_form_id_business_form_id_fk",
+          "tableFrom": "process_form",
+          "columnsFrom": [
+            "business_form_id"
+          ],
+          "tableTo": "business_form",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "process_form_process_id_business_form_id_pk": {
+          "columns": [
+            "process_id",
+            "business_form_id"
+          ],
+          "name": "process_form_process_id_business_form_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "product": {
+      "name": "product",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reference_url": {
+          "name": "reference_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "product_name_unique": {
+          "name": "product_name_unique",
+          "columns": [
+            "name"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "stage": {
+      "name": "stage",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "stage_number_unique": {
+          "name": "stage_number_unique",
+          "columns": [
+            "number"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        },
+        "stage_name_unique": {
+          "name": "stage_name_unique",
+          "columns": [
+            "name"
+          ],
+          "where": "deleted_at IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "stage_number_check": {
+          "name": "stage_number_check",
+          "value": "\"stage\".\"number\" >= 1"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

@@ -6,7 +6,6 @@ import {
   type GenerateQuestionsResponse,
   type IndirectTasksResponse,
   REQUEST_BODY_MAX_BYTES,
-  type ReadProcessLinksResponse,
 } from "@uchino-dx/api-contract";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -24,11 +23,10 @@ import type { GetBusinessChoices } from "../usecase/getBusinessChoices";
 import type { GetDailyLimitStatus } from "../usecase/getDailyLimitStatus";
 import type { GetDiagnosisInput } from "../usecase/getDiagnosisInput";
 import type { ListIndirectTasks } from "../usecase/listIndirectTasks";
-import type { ReadProcessLinks } from "../usecase/readProcessLinks";
 import { logError } from "../utils/logger";
 import { InvalidRequestError, respondWithError, toDailyLimitReachedCode } from "./errorResponse";
 import { toDiagnosisAnswers } from "./requestMapper";
-import { diagnoseRequestSchema, generateQuestionsRequestSchema, readProcessLinksRequestSchema } from "./requestSchemas";
+import { diagnoseRequestSchema, generateQuestionsRequestSchema } from "./requestSchemas";
 import { toDailyLimitStatusResponse, toDiagnoseResponse } from "./responseMapper";
 
 /** API が呼び出す操作。 */
@@ -37,7 +35,6 @@ export type Usecases = {
   readonly getDiagnosisInput: GetDiagnosisInput;
   readonly listIndirectTasks: ListIndirectTasks;
   readonly generateQuestions: GenerateQuestions;
-  readonly readProcessLinks: ReadProcessLinks;
   readonly diagnose: Diagnose;
   readonly getDailyLimitStatus: GetDailyLimitStatus;
 };
@@ -106,14 +103,6 @@ export function createApp(usecases: Usecases): Hono {
     const request = await parseRequestBody(c, generateQuestionsRequestSchema);
     const response: GenerateQuestionsResponse = {
       questions: await usecases.generateQuestions(request, readClientAddress(c)),
-    };
-    return c.json(response);
-  });
-
-  app.post(API_PATHS.processLinks, async (c) => {
-    const request = await parseRequestBody(c, readProcessLinksRequestSchema);
-    const response: ReadProcessLinksResponse = {
-      links: await usecases.readProcessLinks(request, readClientAddress(c)),
     };
     return c.json(response);
   });

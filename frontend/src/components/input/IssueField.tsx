@@ -1,6 +1,7 @@
 import { FREE_TEXT_MAX_LENGTH } from "@uchino-dx/api-contract";
 import { FREE_TEXT_ROWS } from "../../constants/form";
 import type { IssueDraft } from "../../domain/draft";
+import { isIssueAnswered } from "../../domain/progress";
 
 /** この業務で困っていることがあるかと、あるときの詳細の入力。 */
 export function IssueField(props: {
@@ -15,7 +16,7 @@ export function IssueField(props: {
     { value: "no", label: "ない" },
   ] as const;
   return (
-    <fieldset className="field-group">
+    <fieldset className="field-group" data-unanswered={!isIssueAnswered(issue)}>
       <legend>この業務で困っていることはありますか？</legend>
       <div className="inline-choices">
         {options.map((option) => (

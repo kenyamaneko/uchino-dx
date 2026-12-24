@@ -38,13 +38,13 @@ describe("[リカバリーテスト]診断マスターの読み込み失敗", ()
         },
         {
           When: ["ビジネスの選択肢を取得できるようにする", "事業概要で「業種の選択肢を読み込み直す」を押す"],
-          Then: "事業概要に「業種」の選択欄が表示され、「業種の選択肢を読み込めませんでした。」は表示されない",
+          Then: "事業概要に「大分類」の選択欄が表示され、「業種の選択肢を読み込めませんでした。」は表示されない",
         },
         {
           When: [
             "テストボード製造の事業部門の業務の候補を取得できなくする",
             "事業概要の「1つ目（必須）」に「均一な品質」を入力する",
-            "事業概要の「ビジネスの候補」で「テストボード製造 — 製造業」を選ぶ",
+            "事業概要の「小分類」で「テストボード製造 — 製造業」を選ぶ",
           ],
           Then: "事業概要に「事業部門の業務の候補を読み込めませんでした。」と「事業部門の業務の候補を読み込み直す」ボタンが表示される",
         },
@@ -69,7 +69,7 @@ describe("[リカバリーテスト]診断マスターの読み込み失敗", ()
           Then: "間接部門に「請求書発行」と「勤怠管理」のチェックボックスが表示され、「間接業務の一覧を読み込めませんでした。」は表示されない",
         },
         {
-          When: ["間接部門で「診断する」を押す"],
+          When: ["間接部門で「次へ →」を押す", "コストで「診断する」を押す"],
           Then: "診断結果画面が表示され、バックエンドに届いた診断の送信の内容は、強み「均一な品質」と、困りごとがない「出荷を手配する」の回答を持つ",
         },
       ],
@@ -94,7 +94,7 @@ describe("[リカバリーテスト]診断マスターの読み込み失敗", ()
       server.use(createBusinessChoicesHandler());
       await user.click(screen.getByRole("button", { name: "業種の選択肢を読み込み直す" }));
 
-      expect(await screen.findByRole("combobox", { name: "業種" })).toBeTruthy();
+      expect(await screen.findByRole("combobox", { name: "大分類" })).toBeTruthy();
       expect(screen.queryByText(/業種の選択肢を読み込めませんでした。/)).toBeNull();
 
       respondWithLoadFailure(BOARD_DIAGNOSIS_INPUT_PATH);
@@ -127,6 +127,7 @@ describe("[リカバリーテスト]診断マスターの読み込み失敗", ()
       expect(screen.getByRole("checkbox", { name: "勤怠管理" })).toBeTruthy();
       expect(screen.queryByText(/間接業務の一覧を読み込めませんでした。/)).toBeNull();
 
+      await clickNext(user);
       await user.click(screen.getByRole("button", { name: "診断する" }));
 
       expect(await screen.findByRole("region", { name: "攻めの投資、守りの投資" })).toBeTruthy();

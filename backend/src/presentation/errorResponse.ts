@@ -19,7 +19,7 @@ export class InvalidRequestError extends Error {
 
 export const ERROR_MESSAGES = {
   invalid_request: "入力内容に誤りがあります。入力を確認して、もう一度お試しください",
-  business_not_found: "指定したビジネスが見つかりません。事業概要でビジネスを選び直してください",
+  business_not_found: "指定した業種の小分類が見つかりません。事業概要で小分類を選び直してください",
   payload_too_large: "送信する内容が大きすぎます。入力内容を見直して、もう一度お試しください",
   global_daily_limit_reached: "本日の診断の受付は上限に達しました。明日以降にお試しください",
   client_daily_limit_reached: "この環境からの本日の利用回数が上限に達しました。明日以降にお試しください",

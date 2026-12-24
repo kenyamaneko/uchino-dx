@@ -7,7 +7,6 @@ import {
   type ClaudeRequestBody,
   type ClaudeRequestKind,
   detectClaudeRequestKind,
-  type ProcessLinkAnswer,
   type ProductFitAnswer,
   type TargetProposalAnswer,
   type UtilizationIdeaAnswer,
@@ -33,12 +32,12 @@ export type ReceivedClaudeRequest = {
 export type ClaudeAnswers = {
   readonly questions?: Readonly<Record<string, { readonly question: string; readonly answerExample: string }>>;
   readonly coreness?: Readonly<Record<string, number>>;
+  readonly issueDegrees?: Readonly<Record<string, number>>;
   readonly analyses?: Readonly<
     Record<string, { readonly problemSummary: string; readonly productFits: readonly ProductFitAnswer[] }>
   >;
   readonly targetProposals?: Readonly<Record<string, TargetProposalAnswer>>;
   readonly utilizationIdeas?: readonly UtilizationIdeaAnswer[];
-  readonly links?: readonly ProcessLinkAnswer[];
 };
 
 /** Claude API のモック。回答と状態は、テストの途中で差し替えられる。 */
@@ -63,10 +62,10 @@ function buildAnswerRules(answers: ClaudeAnswers): ClaudeAnswerRules {
   return {
     question: (processId) => answers.questions?.[processId],
     coreness: (processId) => readCoreness(answers, processId),
+    issueDegree: (targetId) => answers.issueDegrees?.[targetId] ?? 2,
     analysis: (targetId) => answers.analyses?.[targetId],
     targetProposal: (targetId) => answers.targetProposals?.[targetId],
     utilizationIdeas: answers.utilizationIdeas,
-    links: answers.links,
   };
 }
 

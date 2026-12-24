@@ -1,23 +1,26 @@
 import type { DiagnoseResponse } from "@uchino-dx/api-contract";
-import { REPORT_PAGE_NUMBERS } from "../../constants/report";
+import { APP_TITLE } from "../../constants/labels";
 import { getProposalTargetId, groupProposals, listNoProposalReasonMessages } from "../../domain/report";
-import { AppHeader } from "../AppHeader";
 import { StatusMessage } from "../common/StatusMessage";
-import { PageFooter } from "./PageFooter";
 import { ProposalCard } from "./ProposalCard";
 
 const EXCLUDED_CANDIDATES_OR_IDEAS_MESSAGE =
-  "確認できなかった一部の「比較する製品」と「導入後に広げられる使い方」は、表示していません。";
+  "確認できなかった一部の「検討していただきたいITサービス」と「一歩先のIT活用アイディア」は、表示していません。";
 const NO_PROPOSALS_MESSAGE = "今回の回答では、提案の対象になる業務はありませんでした。";
 
-/** 診断結果の1ページ目。攻めの投資と守りの投資。 */
-export function ProposalPage(props: { readonly response: DiagnoseResponse; readonly businessName: string }) {
+/** 診断結果の要約と、攻め・守りの投資の提案、活用アイディアを表示する。 */
+export function ProposalPage(props: { readonly response: DiagnoseResponse }) {
   const { offenseInvestment, defenseInvestment } = groupProposals(props.response.proposals);
   const { utilizationIdeas } = props.response;
   return (
     <section className="report-page" aria-label="攻めの投資、守りの投資">
-      <AppHeader variant="report" />
       <div className="report-page__body">
+        <div className="report-conversation report-conversation--question">
+          <div className="report-question">{APP_TITLE}</div>
+          <span className="report-conversation__speaker" aria-hidden="true">
+            🤔
+          </span>
+        </div>
         {props.response.hasExcludedCandidatesOrIdeas ? (
           <StatusMessage>{EXCLUDED_CANDIDATES_OR_IDEAS_MESSAGE}</StatusMessage>
         ) : null}
@@ -31,19 +34,29 @@ export function ProposalPage(props: { readonly response: DiagnoseResponse; reado
             </ul>
           </>
         ) : (
-          <>
-            <p className="lead">貴社がやるべきDXは</p>
-            <ul className="summary-list">
-              {props.response.proposals.map((proposal) => (
-                <li key={getProposalTargetId(proposal.target)}>{`「${proposal.summary}」`}</li>
+          <div className="report-conversation report-conversation--answer">
+            <span className="report-conversation__speaker" aria-hidden="true">
+              🤓
+            </span>
+            <div className="diagnosis-summary">
+              <div>貴社がやるべきDXは</div>
+              {props.response.proposals.map((proposal, index) => (
+                <div key={getProposalTargetId(proposal.target)}>
+                  <span className="summary-key">{proposal.summary}</span>こと
+                  {index === props.response.proposals.length - 1 ? "です！" : ""}
+                </div>
               ))}
-            </ul>
-            <p className="lead">です！</p>
-          </>
+            </div>
+          </div>
         )}
         {offenseInvestment.length > 0 ? (
           <section>
-            <h2 className="report-heading">攻めの投資</h2>
+            <h2 className="report-heading">
+              <span className="section-icon" aria-hidden="true">
+                ⚔️
+              </span>
+              攻めの投資
+            </h2>
             {offenseInvestment.map((proposal) => (
               <ProposalCard key={getProposalTargetId(proposal.target)} proposal={proposal} />
             ))}
@@ -51,7 +64,12 @@ export function ProposalPage(props: { readonly response: DiagnoseResponse; reado
         ) : null}
         {defenseInvestment.length > 0 ? (
           <section>
-            <h2 className="report-heading">守りの投資</h2>
+            <h2 className="report-heading">
+              <span className="section-icon" aria-hidden="true">
+                🛡️
+              </span>
+              守りの投資
+            </h2>
             {defenseInvestment.map((proposal) => (
               <ProposalCard key={getProposalTargetId(proposal.target)} proposal={proposal} />
             ))}
@@ -59,26 +77,28 @@ export function ProposalPage(props: { readonly response: DiagnoseResponse; reado
         ) : null}
         {utilizationIdeas.length > 0 ? (
           <section>
-            <h2 className="report-heading">導入後に広げられる使い方</h2>
+            <h2 className="report-heading">
+              <span className="section-icon" aria-hidden="true">
+                💡
+              </span>
+              一歩先のIT活用アイディア
+            </h2>
             <ul className="idea-list">
               {utilizationIdeas.map((idea) => (
                 <li key={`${idea.productId}-${idea.processId}`} className="card">
-                  <p className="idea-list__title">{`${idea.productName}を${idea.processName}にも使う`}</p>
-                  <p>{idea.idea}</p>
-                  {idea.confirmations.length > 0 ? (
-                    <ul className="idea-list__confirmations">
-                      {idea.confirmations.map((confirmation) => (
-                        <li key={confirmation}>{confirmation}</li>
-                      ))}
-                    </ul>
-                  ) : null}
+                  <h3 className="card__title">{`${idea.productName}を${idea.processName}にも使う`}</h3>
+                  <dl className="card__rows">
+                    <div className="card__row">
+                      <dt>アイディア</dt>
+                      <dd>{idea.idea}</dd>
+                    </div>
+                  </dl>
                 </li>
               ))}
             </ul>
           </section>
         ) : null}
       </div>
-      <PageFooter businessName={props.businessName} pageNumber={REPORT_PAGE_NUMBERS.proposal} />
     </section>
   );
 }

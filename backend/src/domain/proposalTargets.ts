@@ -9,7 +9,7 @@ import {
   selectDefenseInvestmentTargets,
   selectOffenseInvestmentTargets,
 } from "./investmentSelection";
-import type { WorkloadEquivalent } from "./workload";
+import type { IssueDegree } from "./issueDegree";
 
 /** コア度を採点した、価値創出のプロセスの回答。corenessRank は、AI がコア度の高い順に並べたときの順位（小さいほどコア度が高い）。 */
 export type ScoredValueCreationProcess = {
@@ -19,27 +19,20 @@ export type ScoredValueCreationProcess = {
   readonly corenessRank: number;
 };
 
-/** 専任換算人数を算定した、省力化の固有プロセスの回答。order は固有プロセスの表示順。 */
+/** 困り度合いを採点した、省力化の固有プロセスの回答。order は固有プロセスの表示順。 */
 export type EvaluatedLaborSavingProcess = {
   readonly process: Process;
   readonly order: number;
   readonly answer: LaborSavingProcessAnswer;
-  readonly equivalent: WorkloadEquivalent | undefined;
+  readonly issueDegree: IssueDegree;
 };
 
-/** 専任換算人数を算定した、間接業務の回答。 */
+/** 困り度合いを採点した、間接業務の回答。 */
 export type EvaluatedIndirectTask = {
   readonly indirectTask: IndirectTask;
   readonly answer: IndirectTaskAnswer;
-  readonly equivalent: WorkloadEquivalent | undefined;
+  readonly issueDegree: IssueDegree;
 };
-
-function toLoad(equivalent: WorkloadEquivalent | undefined) {
-  return {
-    fullTimeEquivalent: equivalent?.fullTimeEquivalent,
-    notIntroducedFullTimeEquivalent: equivalent?.notIntroducedFullTimeEquivalent,
-  };
-}
 
 type ProposalTargetInput = {
   readonly valueCreation: readonly ScoredValueCreationProcess[];
@@ -49,19 +42,21 @@ type ProposalTargetInput = {
 
 function toDefenseInvestmentEvaluations(input: ProposalTargetInput): DefenseInvestmentEvaluation[] {
   return [
-    ...input.laborSaving.map(({ process, order, answer, equivalent }) => ({
+    ...input.laborSaving.map(({ process, order, answer, issueDegree }) => ({
       type: "process" as const,
       id: process.id,
       order,
-      hasIssue: answer.issue.hasIssue,
-      notIntroducedFullTimeEquivalent: equivalent?.notIntroducedFullTimeEquivalent,
+      issueDegree,
+      workloadDegree: answer.workloadDegree,
+      systemPercent: answer.systemization.systemPercent,
     })),
-    ...input.indirectTasks.map(({ indirectTask, answer, equivalent }) => ({
+    ...input.indirectTasks.map(({ indirectTask, answer, issueDegree }) => ({
       type: "indirect_task" as const,
       id: indirectTask.id,
       order: indirectTask.adoptionEaseRank,
-      hasIssue: answer.issue.hasIssue,
-      notIntroducedFullTimeEquivalent: equivalent?.notIntroducedFullTimeEquivalent,
+      issueDegree,
+      workloadDegree: answer.workloadDegree,
+      systemPercent: answer.systemization.systemPercent,
     })),
   ];
 }
@@ -76,7 +71,7 @@ export function findNoProposalReasons(input: ProposalTargetInput): NoProposalRea
 
 /**
  * 提案の対象を選ぶ。攻めの投資の対象（コア度の高い順、同じコア度のときは AI がコア度の高い順に並べた順）を先に、
- * 守りの投資の対象（システム未導入分の専任換算人数の多い順）を後に並べる。
+ * 守りの投資の対象（優先度の高い順）を後に並べる。
  */
 export function selectProposalTargets(input: ProposalTargetInput): ProposalTarget[] {
   const offenseInvestmentTargets: ProposalTarget[] = selectOffenseInvestmentTargets(input.valueCreation).map(
@@ -103,9 +98,9 @@ export function selectProposalTargets(input: ProposalTargetInput): ProposalTarge
         id: found.process.id,
         name: found.process.name,
         issue: found.answer.issue,
-        workload: found.answer.workload,
+        workloadDegree: found.answer.workloadDegree,
+        issueDegree: found.issueDegree,
         systemization: found.answer.systemization,
-        ...toLoad(found.equivalent),
       });
     } else {
       const found = input.indirectTasks.find(({ indirectTask }) => indirectTask.id === evaluation.id);
@@ -117,9 +112,9 @@ export function selectProposalTargets(input: ProposalTargetInput): ProposalTarge
         name: found.indirectTask.name,
         checkContent: found.indirectTask.checkContent,
         issue: found.answer.issue,
-        workload: found.answer.workload,
+        workloadDegree: found.answer.workloadDegree,
+        issueDegree: found.issueDegree,
         systemization: found.answer.systemization,
-        ...toLoad(found.equivalent),
       });
     }
   }

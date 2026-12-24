@@ -1,7 +1,7 @@
 import type { AiUsageDecision, DailyAiOperationLimits } from "../domain/dailyLimit";
 
 /**
- * AI を呼ぶ操作（質問生成・診断送信・プロセスのつながりの読み取り）の1日あたりの回数を、全体と接続元ごとに数える。
+ * AI を呼ぶ操作（質問生成・診断送信）の1日あたりの回数を、全体と接続元ごとに数える。
  * 接続元は鍵付きのハッシュにして扱う。前の日以前の件数は残し、その日の件数には数えない。
  */
 export interface AiUsageCounter {

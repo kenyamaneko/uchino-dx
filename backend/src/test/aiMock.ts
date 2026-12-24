@@ -17,6 +17,7 @@ export type AiRequest = { readonly kind: ClaudeRequestKind; readonly content: st
 /** 基本の回答から変える内容。製品の適合と候補は、対象の ID ごとに指定する。 */
 export type AiAnswers = {
   readonly coreness?: number;
+  readonly issueDegrees?: Readonly<Record<string, number>>;
   readonly questionStrengthNumbers?: readonly number[];
   readonly processProductFits?: Readonly<Record<string, readonly ProductFitAnswer[]>>;
   readonly indirectTaskProductFits?: Readonly<Record<string, readonly ProductFitAnswer[]>>;
@@ -29,17 +30,19 @@ export type AiAnswers = {
 };
 
 const DEFAULT_CORENESS = 3;
+const DEFAULT_ISSUE_DEGREE = 2;
 
 function buildAnswerRules(answers: AiAnswers): ClaudeAnswerRules {
   return {
     strengthNumbers: answers.questionStrengthNumbers,
     coreness: () => answers.coreness ?? DEFAULT_CORENESS,
+    issueDegree: (targetId) => answers.issueDegrees?.[targetId] ?? DEFAULT_ISSUE_DEGREE,
     analysis: (targetId) => ({ productFits: answers.indirectTaskProductFits?.[targetId] }),
     targetProposal: (targetId) => ({
       productFits: answers.processProductFits?.[targetId],
       candidateProductIds: answers.candidateProductIds?.[targetId],
     }),
-    utilizationIdeas: answers.utilizationIdeas?.map((idea) => ({ ...idea, confirmations: [] })),
+    utilizationIdeas: answers.utilizationIdeas,
   };
 }
 

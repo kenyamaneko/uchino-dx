@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { createBrowserNavigationHistory } from "./adapter/browserNavigationHistory";
 import { createBrowserPrinter } from "./adapter/browserPrinter";
 import { createHttpDiagnosisApi } from "./adapter/httpDiagnosisApi";
-import { createMermaidDiagramRenderer } from "./adapter/mermaidDiagramRenderer";
 import { createSessionStorageStore } from "./adapter/sessionStorageStore";
 import { App } from "./components/App";
 import "./components/app.css";
@@ -18,7 +17,6 @@ createRoot(rootElement).render(
         api: createHttpDiagnosisApi(),
         sessionStore: createSessionStorageStore(() => window.sessionStorage),
         navigationHistory: createBrowserNavigationHistory(() => window),
-        diagramRenderer: createMermaidDiagramRenderer(),
         printer: createBrowserPrinter(),
       }}
     />

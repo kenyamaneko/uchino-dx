@@ -11,7 +11,6 @@ const { invoicing, attendance } = MASTER_B_IDS.indirectTask;
 
 beforeEach(async () => {
   await prepareDiagnosisMasterB();
-  mockAi();
 });
 
 afterEach(() => {
@@ -28,23 +27,27 @@ describe("[診断]守りの投資の対象の選定", () => {
     {
       steps: [
         {
+          Given:
+            "AI が「材料を発注する」の困り度合いを 3 点、「日報を書く」の困り度合いを 2 点、「請求書発行」の困り度合いを 1 点と採点するとき",
           When: [
-            "診断送信 API に、どれも困りごとがある「材料を発注する」(専任 2 人、システムの割合 80%)、「日報を書く」(専任 1 人)、「請求書発行」(兼任 3 人、時間配分 50%) を指定して呼び出す",
+            "診断送信 API に、どれも困りごとがある「材料を発注する」(負担の度合い 10、システムの割合 90%)、「日報を書く」(負担の度合い 70、システムの割合 0%)、「請求書発行」(負担の度合い 100、システムの割合 0%) を指定して呼び出す",
           ],
-          Then: "守りの投資の提案は、順に「請求書発行」「日報を書く」「材料を発注する」になる",
+          Then: "守りの投資の提案は、順に「日報を書く」、「材料を発注する」、「請求書発行」になる",
         },
       ],
     },
     async () => {
+      mockAi({ issueDegrees: { [materialOrder]: 3, [dailyReport]: 2, [invoicing]: 1 } });
+
       const names = await readDefenseTargetNames({
         laborSavingProcesses: [
-          buildLaborSavingAnswer(materialOrder, { dedicatedCount: 2, systemPercent: 80 }),
-          buildLaborSavingAnswer(dailyReport, { dedicatedCount: 1 }),
+          buildLaborSavingAnswer(materialOrder, { workloadDegree: 10, systemPercent: 90 }),
+          buildLaborSavingAnswer(dailyReport, { workloadDegree: 70, systemPercent: 0 }),
         ],
-        indirectTasks: [buildIndirectTaskAnswer(invoicing, { concurrentCount: 3, concurrentTimeSharePercent: 50 })],
+        indirectTasks: [buildIndirectTaskAnswer(invoicing, { workloadDegree: 100, systemPercent: 0 })],
       });
 
-      expect(names).toEqual(["請求書発行", "日報を書く", "材料を発注する"]);
+      expect(names).toEqual(["日報を書く", "材料を発注する", "請求書発行"]);
     },
   );
 
@@ -52,21 +55,52 @@ describe("[診断]守りの投資の対象の選定", () => {
     {
       steps: [
         {
+          Given: "AI が「材料を発注する」、「日報を書く」、「請求書発行」の困り度合いを 2 点と採点するとき",
           When: [
-            "診断送信 API に、どれも困りごとがある「材料を発注する」(専任 4 人)、「日報を書く」(専任 3 人)、「在庫を数える」(専任 2 人)、「請求書発行」(専任 1 人) を指定して呼び出す",
+            "診断送信 API に、どれも困りごとがある「材料を発注する」(負担の度合い 70、システムの割合 20%)、「日報を書く」(負担の度合い 90、システムの割合 60%)、「請求書発行」(負担の度合い 50、システムの割合 20%) を指定して呼び出す",
           ],
-          Then: "守りの投資の提案は、順に「材料を発注する」「日報を書く」「在庫を数える」の 3 件になる",
+          Then: "守りの投資の提案は、順に「材料を発注する」、「請求書発行」、「日報を書く」になる",
         },
       ],
     },
     async () => {
+      mockAi({ issueDegrees: { [materialOrder]: 2, [dailyReport]: 2, [invoicing]: 2 } });
+
       const names = await readDefenseTargetNames({
         laborSavingProcesses: [
-          buildLaborSavingAnswer(materialOrder, { dedicatedCount: 4 }),
-          buildLaborSavingAnswer(dailyReport, { dedicatedCount: 3 }),
-          buildLaborSavingAnswer(stockCount, { dedicatedCount: 2 }),
+          buildLaborSavingAnswer(materialOrder, { workloadDegree: 70, systemPercent: 20 }),
+          buildLaborSavingAnswer(dailyReport, { workloadDegree: 90, systemPercent: 60 }),
         ],
-        indirectTasks: [buildIndirectTaskAnswer(invoicing, { dedicatedCount: 1 })],
+        indirectTasks: [buildIndirectTaskAnswer(invoicing, { workloadDegree: 50, systemPercent: 20 })],
+      });
+
+      expect(names).toEqual(["材料を発注する", "請求書発行", "日報を書く"]);
+    },
+  );
+
+  defineCase(
+    {
+      steps: [
+        {
+          Given:
+            "AI が「材料を発注する」、「日報を書く」、「在庫を数える」、「請求書発行」の困り度合いを 2 点と採点するとき",
+          When: [
+            "診断送信 API に、どれも困りごとがある「材料を発注する」(負担の度合い 80、システムの割合 0%)、「日報を書く」(負担の度合い 60、システムの割合 0%)、「在庫を数える」(負担の度合い 40、システムの割合 0%)、「請求書発行」(負担の度合い 20、システムの割合 0%) を指定して呼び出す",
+          ],
+          Then: "守りの投資の提案は、順に「材料を発注する」、「日報を書く」、「在庫を数える」の 3 件になる",
+        },
+      ],
+    },
+    async () => {
+      mockAi({ issueDegrees: { [materialOrder]: 2, [dailyReport]: 2, [stockCount]: 2, [invoicing]: 2 } });
+
+      const names = await readDefenseTargetNames({
+        laborSavingProcesses: [
+          buildLaborSavingAnswer(materialOrder, { workloadDegree: 80, systemPercent: 0 }),
+          buildLaborSavingAnswer(dailyReport, { workloadDegree: 60, systemPercent: 0 }),
+          buildLaborSavingAnswer(stockCount, { workloadDegree: 40, systemPercent: 0 }),
+        ],
+        indirectTasks: [buildIndirectTaskAnswer(invoicing, { workloadDegree: 20, systemPercent: 0 })],
       });
 
       expect(names).toEqual(["材料を発注する", "日報を書く", "在庫を数える"]);
@@ -77,17 +111,20 @@ describe("[診断]守りの投資の対象の選定", () => {
     {
       steps: [
         {
+          Given: "AI が「材料を発注する」、「請求書発行」の困り度合いを 2 点と採点するとき",
           When: [
-            "診断送信 API に、どちらも困りごとがある「材料を発注する」(専任 1 人、システムの割合 70%) と「請求書発行」(兼任 3 人、時間配分 10%) を指定して呼び出す",
+            "診断送信 API に、どれも困りごとがある「材料を発注する」(負担の度合い 50、システムの割合 20%)、「請求書発行」(負担の度合い 50、システムの割合 20%) を指定して呼び出す",
           ],
-          Then: "守りの投資の提案は、順に「請求書発行」「材料を発注する」になる",
+          Then: "守りの投資の提案は、順に「請求書発行」、「材料を発注する」になる",
         },
       ],
     },
     async () => {
+      mockAi({ issueDegrees: { [materialOrder]: 2, [invoicing]: 2 } });
+
       const names = await readDefenseTargetNames({
-        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { dedicatedCount: 1, systemPercent: 70 })],
-        indirectTasks: [buildIndirectTaskAnswer(invoicing, { concurrentCount: 3, concurrentTimeSharePercent: 10 })],
+        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { workloadDegree: 50, systemPercent: 20 })],
+        indirectTasks: [buildIndirectTaskAnswer(invoicing, { workloadDegree: 50, systemPercent: 20 })],
       });
 
       expect(names).toEqual(["請求書発行", "材料を発注する"]);
@@ -98,19 +135,46 @@ describe("[診断]守りの投資の対象の選定", () => {
     {
       steps: [
         {
-          Given: "導入しやすさの順位が、「勤怠管理」は 1、「請求書発行」は 2 のとき",
+          Given: "AI が「材料を発注する」、「請求書発行」の困り度合いを 2 点と採点するとき",
           When: [
-            "診断送信 API に、どちらも困りごとがある「請求書発行」(専任 1 人)、「勤怠管理」(専任 1 人) の順の回答を指定して呼び出す",
+            "診断送信 API に、どれも困りごとがある「材料を発注する」(負担の度合い 55、システムの割合 20%)、「請求書発行」(負担の度合い 50、システムの割合 20%) を指定して呼び出す",
           ],
-          Then: "守りの投資の提案は、順に「勤怠管理」「請求書発行」になる",
+          Then: "守りの投資の提案は、順に「材料を発注する」、「請求書発行」になる",
         },
       ],
     },
     async () => {
+      mockAi({ issueDegrees: { [materialOrder]: 2, [invoicing]: 2 } });
+
+      const names = await readDefenseTargetNames({
+        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { workloadDegree: 55, systemPercent: 20 })],
+        indirectTasks: [buildIndirectTaskAnswer(invoicing, { workloadDegree: 50, systemPercent: 20 })],
+      });
+
+      expect(names).toEqual(["材料を発注する", "請求書発行"]);
+    },
+  );
+
+  defineCase(
+    {
+      steps: [
+        {
+          Given:
+            "AI が「請求書発行」、「勤怠管理」の困り度合いを 2 点と採点し、導入しやすさの順位が「勤怠管理」は 1、「請求書発行」は 2 のとき",
+          When: [
+            "診断送信 API に、どれも困りごとがある「請求書発行」(負担の度合い 50、システムの割合 0%)、「勤怠管理」(負担の度合い 50、システムの割合 0%) の順の回答 を指定して呼び出す",
+          ],
+          Then: "守りの投資の提案は、順に「勤怠管理」、「請求書発行」になる",
+        },
+      ],
+    },
+    async () => {
+      mockAi({ issueDegrees: { [invoicing]: 2, [attendance]: 2 } });
+
       const names = await readDefenseTargetNames({
         indirectTasks: [
-          buildIndirectTaskAnswer(invoicing, { dedicatedCount: 1 }),
-          buildIndirectTaskAnswer(attendance, { dedicatedCount: 1 }),
+          buildIndirectTaskAnswer(invoicing, { workloadDegree: 50, systemPercent: 0 }),
+          buildIndirectTaskAnswer(attendance, { workloadDegree: 50, systemPercent: 0 }),
         ],
       });
 
@@ -122,19 +186,22 @@ describe("[診断]守りの投資の対象の選定", () => {
     {
       steps: [
         {
-          Given: "診断マスターの表示順が、「材料を発注する」「日報を書く」の順のとき",
+          Given:
+            "AI が「日報を書く」、「材料を発注する」の困り度合いを 2 点と採点し、診断マスターの表示順が「材料を発注する」「日報を書く」の順のとき",
           When: [
-            "診断送信 API に、どちらも困りごとがある「日報を書く」(専任 1 人)、「材料を発注する」(専任 1 人) の順の回答を指定して呼び出す",
+            "診断送信 API に、どれも困りごとがある「日報を書く」(負担の度合い 50、システムの割合 0%)、「材料を発注する」(負担の度合い 50、システムの割合 0%) の順の回答 を指定して呼び出す",
           ],
-          Then: "守りの投資の提案は、順に「材料を発注する」「日報を書く」になる",
+          Then: "守りの投資の提案は、順に「材料を発注する」、「日報を書く」になる",
         },
       ],
     },
     async () => {
+      mockAi({ issueDegrees: { [dailyReport]: 2, [materialOrder]: 2 } });
+
       const names = await readDefenseTargetNames({
         laborSavingProcesses: [
-          buildLaborSavingAnswer(dailyReport, { dedicatedCount: 1 }),
-          buildLaborSavingAnswer(materialOrder, { dedicatedCount: 1 }),
+          buildLaborSavingAnswer(dailyReport, { workloadDegree: 50, systemPercent: 0 }),
+          buildLaborSavingAnswer(materialOrder, { workloadDegree: 50, systemPercent: 0 }),
         ],
       });
 
@@ -146,52 +213,20 @@ describe("[診断]守りの投資の対象の選定", () => {
     {
       steps: [
         {
-          When: ["診断送信 API に、困りごとがない「材料を発注する」(専任 1 人) を指定して呼び出す"],
-          Then: "守りの投資の提案は 0 件になる",
-        },
-      ],
-    },
-    async () => {
-      const names = await readDefenseTargetNames({
-        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { hasIssue: false, dedicatedCount: 1 })],
-      });
-
-      expect(names).toEqual([]);
-    },
-  );
-
-  defineCase(
-    {
-      steps: [
-        {
-          When: ["診断送信 API に、困りごとがある「材料を発注する」(専任も兼任も空欄) を指定して呼び出す"],
-          Then: "守りの投資の提案は 0 件になる",
-        },
-      ],
-    },
-    async () => {
-      const names = await readDefenseTargetNames({
-        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder)],
-      });
-
-      expect(names).toEqual([]);
-    },
-  );
-
-  defineCase(
-    {
-      steps: [
-        {
           When: [
-            "診断送信 API に、困りごとがある「材料を発注する」(専任 1 人、兼任 1 人、時間配分は空欄) を指定して呼び出す",
+            "診断送信 API に、困りごとがない「材料を発注する」(負担の度合い 50、システムの割合 0%) を指定して呼び出す",
           ],
           Then: "守りの投資の提案は 0 件になる",
         },
       ],
     },
     async () => {
+      mockAi();
+
       const names = await readDefenseTargetNames({
-        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { dedicatedCount: 1, concurrentCount: 1 })],
+        laborSavingProcesses: [
+          buildLaborSavingAnswer(materialOrder, { workloadDegree: 50, systemPercent: 0, hasIssue: false }),
+        ],
       });
 
       expect(names).toEqual([]);
@@ -202,16 +237,19 @@ describe("[診断]守りの投資の対象の選定", () => {
     {
       steps: [
         {
+          Given: "AI が「材料を発注する」の困り度合いを 2 点と採点するとき",
           When: [
-            "診断送信 API に、困りごとがある「材料を発注する」(専任 1 人、システムの割合 100%) を指定して呼び出す",
+            "診断送信 API に、困りごとがある「材料を発注する」(負担の度合い 0、システムの割合 0%) を指定して呼び出す",
           ],
           Then: "守りの投資の提案は 0 件になる",
         },
       ],
     },
     async () => {
+      mockAi({ issueDegrees: { [materialOrder]: 2 } });
+
       const names = await readDefenseTargetNames({
-        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { dedicatedCount: 1, systemPercent: 100 })],
+        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { workloadDegree: 0, systemPercent: 0 })],
       });
 
       expect(names).toEqual([]);
@@ -222,14 +260,19 @@ describe("[診断]守りの投資の対象の選定", () => {
     {
       steps: [
         {
-          When: ["診断送信 API に、困りごとがある「材料を発注する」(専任 1 人、システムの割合 90%) を指定して呼び出す"],
+          Given: "AI が「材料を発注する」の困り度合いを 2 点と採点するとき",
+          When: [
+            "診断送信 API に、困りごとがある「材料を発注する」(負担の度合い 5、システムの割合 0%) を指定して呼び出す",
+          ],
           Then: "守りの投資の提案は「材料を発注する」の 1 件になる",
         },
       ],
     },
     async () => {
+      mockAi({ issueDegrees: { [materialOrder]: 2 } });
+
       const names = await readDefenseTargetNames({
-        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { dedicatedCount: 1, systemPercent: 90 })],
+        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { workloadDegree: 5, systemPercent: 0 })],
       });
 
       expect(names).toEqual(["材料を発注する"]);
@@ -240,16 +283,42 @@ describe("[診断]守りの投資の対象の選定", () => {
     {
       steps: [
         {
+          Given: "AI が「材料を発注する」の困り度合いを 2 点と採点するとき",
           When: [
-            "診断送信 API に、困りごとがある「材料を発注する」(専任 1 人、兼任 0 人、時間配分は空欄) を指定して呼び出す",
+            "診断送信 API に、困りごとがある「材料を発注する」(負担の度合い 50、システムの割合 100%) を指定して呼び出す",
+          ],
+          Then: "守りの投資の提案は 0 件になる",
+        },
+      ],
+    },
+    async () => {
+      mockAi({ issueDegrees: { [materialOrder]: 2 } });
+
+      const names = await readDefenseTargetNames({
+        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { workloadDegree: 50, systemPercent: 100 })],
+      });
+
+      expect(names).toEqual([]);
+    },
+  );
+
+  defineCase(
+    {
+      steps: [
+        {
+          Given: "AI が「材料を発注する」の困り度合いを 2 点と採点するとき",
+          When: [
+            "診断送信 API に、困りごとがある「材料を発注する」(負担の度合い 50、システムの割合 90%) を指定して呼び出す",
           ],
           Then: "守りの投資の提案は「材料を発注する」の 1 件になる",
         },
       ],
     },
     async () => {
+      mockAi({ issueDegrees: { [materialOrder]: 2 } });
+
       const names = await readDefenseTargetNames({
-        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { dedicatedCount: 1, concurrentCount: 0 })],
+        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { workloadDegree: 50, systemPercent: 90 })],
       });
 
       expect(names).toEqual(["材料を発注する"]);

@@ -18,9 +18,8 @@ const proposalSchema = z.object({
     z.object({
       targetId: z.string(),
       productFits: z.array(productFitSchema),
-      implementationMethod: z.string(),
       candidateProductIds: z.array(z.string()),
-      productConfirmation: z.string(),
+      implementationConfirmation: z.string(),
       summary: z.string(),
       whatToDo: z.string(),
       reason: z.string(),
@@ -32,7 +31,6 @@ const proposalSchema = z.object({
       productId: z.string(),
       processId: z.string(),
       idea: z.string(),
-      confirmations: z.array(z.string()),
     }),
   ),
 });
@@ -54,15 +52,14 @@ ${PLAIN_LANGUAGE_INSTRUCTION}
 ${PRODUCT_FIT_INSTRUCTION}
 
 2. 提案
-   - implementationMethod に、何をどう実現するか（既存システムの拡張・連携、パッケージの導入、データ化など）を一言で書く。
    - candidateProductIds に、提案する候補製品のIDを、おすすめの順に最大${CANDIDATE_PRODUCT_MAX_COUNT}件書く。適合を確認できた製品だけにする。間接業務の対象は、間接業務の読み取り結果の製品から選ぶ。確認できなければ空の配列にする。
-   - productConfirmation に、候補製品をまとめた確認事項を1つの文章で書く（候補製品が無いときは空文字）。
-   - summary に、提案の要点を「〜すること」の形の1文で書く。
-   - whatToDo に何をすべきか、reason にその理由、benefit にメリットを書く。攻めの投資の理由は、強みと、入力のコア度が示す、その業務が強みを生んでいる度合いに結び付ける。守りの投資の理由は、困りごとと、入力のシステム未導入分の専任換算人数が示す、システムで行えていない人手の量に結び付ける。これらの言葉は出力に書かず、平易な言葉で言い換える。
+   - implementationConfirmation に、導入前に確認することを1つの文章で書く。候補製品があるときは、既存システムとの連携や必要な機能・対応範囲など、候補製品について確認することを書く。候補製品がないときも、導入前に確認することを書く。
+   - summary に、提案の要点を「〜する」の形の1文（末尾に「こと」や句点を付けない）で書く。
+   - whatToDo に「〜できるシステムを導入する」のように、システムにできることを明確にして、何をすべきかを書く。reason にその理由、benefit にメリットを書く。攻めの投資の理由は、強みと、入力のコア度が示す、その業務が強みを生んでいる度合いに結び付ける。守りの投資の理由は、困りごとと、入力の困り度合い、負担の度合い、システムの割合が示す業務の状況に結び付ける。これらの言葉は出力に書かず、平易な言葉で言い換える。
    - 回答にない事実を書かない。製品を提案できないときは、その理由を reason に書く。
 
 最後に、導入後の活用案（utilizationIdeas）を出力してください。
-- 提案した製品（固有プロセスの対象と間接業務の対象のどちらの提案でもよい）の機能を、提案の対象でない固有プロセスにも使えて、会社の強みや目標と結び付くときだけ、活用方法（idea）と事前に確認する点（confirmations）を書く。
+- 提案した製品（固有プロセスの対象と間接業務の対象のどちらの提案でもよい）の機能を、提案の対象でない固有プロセスにも使えて、会社の強みや目標と結び付くときだけ、具体的な活用方法（idea）を書く。
 - productId は提案した製品のID、processId は提案の対象でない固有プロセスのIDにする。結び付かないときは出さない。
 
 出力のIDは、入力のIDをそのまま使う。入力のすべての対象について、targetProposals を1つずつ出す。`;

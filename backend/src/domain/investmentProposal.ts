@@ -1,16 +1,16 @@
-import type { Issue, StrengthAnswer, Systemization, Workload } from "./diagnosisAnswers";
+import type { Issue, StrengthAnswer, Systemization } from "./diagnosisAnswers";
 import { AiOutputInvalidError } from "./errors";
+import type { IssueDegree } from "./issueDegree";
 import type { BusinessProduct, IndirectProduct } from "./products";
 
 /** 投資区分。攻めの投資は offenseInvestment、守りの投資は defenseInvestment。 */
 export type ProposalKind = "offenseInvestment" | "defenseInvestment";
 
-/** 省力化の業務の困りごとと専任換算人数。専任換算人数を算定できないときは undefined。 */
+/** 省力化の業務の困りごとと、困り度合い・負担の度合い。 */
 type LaborSavingLoad = {
   readonly issue: Issue;
-  readonly workload: Workload;
-  readonly fullTimeEquivalent: number | undefined;
-  readonly notIntroducedFullTimeEquivalent: number | undefined;
+  readonly workloadDegree: number;
+  readonly issueDegree: IssueDegree;
 };
 
 /** 攻めの投資の対象。コア度が2点以上の価値創出のプロセス。 */
@@ -85,9 +85,8 @@ export type TargetProposalDraft = {
   readonly targetId: string;
   readonly problemSummary: string;
   readonly productFits: readonly ProductFitDraft[];
-  readonly implementationMethod: string;
   readonly candidateProductIds: readonly string[];
-  readonly productConfirmation: string;
+  readonly implementationConfirmation: string;
   readonly summary: string;
   readonly whatToDo: string;
   readonly reason: string;
@@ -105,7 +104,6 @@ export type UtilizationIdeaDraft = {
   readonly productId: string;
   readonly processId: string;
   readonly idea: string;
-  readonly confirmations: readonly string[];
 };
 
 /** 提案文の生成の出力。 */
@@ -141,10 +139,9 @@ export type Proposal = {
   readonly whatToDo: string;
   readonly reason: string;
   readonly benefit: string;
-  readonly implementationMethod: string;
   readonly problemSummary: string | undefined;
   readonly candidateProducts: readonly CandidateProduct[];
-  readonly productConfirmation: string;
+  readonly implementationConfirmation: string;
 };
 
 /** 導入後に広げられる使い方。 */
@@ -154,7 +151,6 @@ export type UtilizationIdea = {
   readonly processId: string;
   readonly processName: string;
   readonly idea: string;
-  readonly confirmations: readonly string[];
 };
 
 /** 診断結果に載せる条件を満たさず除いた、AI が挙げた候補製品または活用案。運用で原因を追えるように、理由を持つ。 */
@@ -201,6 +197,14 @@ function buildIndirectCatalog(products: readonly IndirectProduct[]): Map<string,
   return catalog;
 }
 
+function toSummary(value: string): string {
+  return value
+    .trim()
+    .replace(/[。！!？?]$/, "")
+    .replace(/こと$/, "")
+    .trim();
+}
+
 function requireText(value: string, targetId: string, field: string): void {
   if (value.trim() === "") throw new AiOutputInvalidError(`提案の${field}が空: ${targetId}`);
 }
@@ -223,11 +227,11 @@ function verifyTargetProposals(
   for (const target of targets) {
     const draft = byTargetId.get(target.id);
     if (draft === undefined) throw new AiOutputInvalidError(`対象の提案が無い: ${target.id}`);
-    requireText(draft.summary, target.id, "要点");
+    requireText(toSummary(draft.summary), target.id, "要点");
     requireText(draft.whatToDo, target.id, "「何をすべきか」");
     requireText(draft.reason, target.id, "「理由」");
     requireText(draft.benefit, target.id, "「メリット」");
-    requireText(draft.implementationMethod, target.id, "実装方法");
+    requireText(draft.implementationConfirmation, target.id, "導入前に確認すること");
     if (target.type === "indirect_task") requireText(draft.problemSummary, target.id, "問題の要約");
   }
   return byTargetId;
@@ -309,7 +313,6 @@ function resolveUtilizationIdeas(
       processId: draft.processId,
       processName,
       idea: draft.idea,
-      confirmations: draft.confirmations,
     });
   }
   return { ideas, discarded };
@@ -345,14 +348,13 @@ export function assembleInvestmentProposals(
     proposals.push({
       kind: target.kind,
       target: { type: target.type, id: target.id, name: target.name },
-      summary: targetDraft.summary,
+      summary: toSummary(targetDraft.summary),
       whatToDo: targetDraft.whatToDo,
       reason: targetDraft.reason,
       benefit: targetDraft.benefit,
-      implementationMethod: targetDraft.implementationMethod,
       problemSummary: target.type === "indirect_task" ? targetDraft.problemSummary : undefined,
       candidateProducts,
-      productConfirmation: targetDraft.productConfirmation,
+      implementationConfirmation: targetDraft.implementationConfirmation,
     });
   }
   const { ideas: utilizationIdeas, discarded: discardedIdeas } = resolveUtilizationIdeas(

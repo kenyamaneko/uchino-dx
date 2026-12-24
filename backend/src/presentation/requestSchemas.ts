@@ -3,10 +3,11 @@ import {
   FREE_TEXT_MAX_LENGTH,
   type GenerateQuestionsRequest,
   PERCENT_TOTAL,
-  type ReadProcessLinksRequest,
   STRENGTH_MAX_COUNT,
   STRENGTH_MIN_COUNT,
   SYSTEM_PERCENT_STEP,
+  WORKLOAD_DEGREE_MAX,
+  WORKLOAD_DEGREE_STEP,
 } from "@uchino-dx/api-contract";
 import { z } from "zod";
 
@@ -36,13 +37,7 @@ const issue = z.discriminatedUnion("hasIssue", [
   z.object({ hasIssue: z.literal(true), detail: freeText }),
 ]);
 
-const headcount = z.number().int().min(0).nullable();
-
-const workload = z.object({
-  dedicatedCount: headcount,
-  concurrentCount: headcount,
-  concurrentTimeSharePercent: z.number().int().min(0).max(PERCENT_TOTAL).nullable(),
-});
+const workloadDegree = z.number().int().min(0).max(WORKLOAD_DEGREE_MAX).multipleOf(WORKLOAD_DEGREE_STEP);
 
 const percent = z
   .number()
@@ -75,19 +70,12 @@ export const generateQuestionsRequestSchema = z.object({
   processIds: z.array(id).min(1, "質問を作るプロセスを1つ以上選んでください"),
 }) satisfies z.ZodType<GenerateQuestionsRequest>;
 
-/** プロセスのつながりの読み取りのリクエスト本文のスキーマ。 */
-export const readProcessLinksRequestSchema = z.object({
-  businessId: id,
-  valueCreationProcesses: z.array(z.object({ processId: id, answers: z.array(strengthAnswer), systemization })),
-  laborSavingProcesses: z.array(z.object({ processId: id, systemization })),
-}) satisfies z.ZodType<ReadProcessLinksRequest>;
-
 /** 診断送信のリクエスト本文のスキーマ。 */
 export const diagnoseRequestSchema = z.object({
   businessId: id,
   selectedFormIds: z.array(id),
   strengths,
   valueCreationProcesses: z.array(z.object({ processId: id, answers: z.array(strengthAnswer), systemization })),
-  laborSavingProcesses: z.array(z.object({ processId: id, issue, workload, systemization })),
-  indirectTasks: z.array(z.object({ indirectTaskId: id, issue, workload, systemization })),
+  laborSavingProcesses: z.array(z.object({ processId: id, issue, workloadDegree, systemization })),
+  indirectTasks: z.array(z.object({ indirectTaskId: id, issue, workloadDegree, systemization })),
 }) satisfies z.ZodType<DiagnoseRequest>;

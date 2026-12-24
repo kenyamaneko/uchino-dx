@@ -2,7 +2,7 @@ import { z } from "zod";
 import { CORENESS_MAX, CORENESS_MIN, type ProcessCoreness } from "../../domain/coreness";
 import type { CorenessScorer, CorenessScoringRequest } from "../../port/corenessScorer";
 import { CLAUDE_MODELS, type ClaudeClient, requestStructuredOutput } from "./claudeClient";
-import { describeStrengthAnswers, INPUT_HANDLING_INSTRUCTION } from "./prompts";
+import { describeStrengthAnswers, INPUT_HANDLING_INSTRUCTION, UNKNOWN_ANSWER_TEXT } from "./prompts";
 
 const MAX_OUTPUT_TOKENS = 4000;
 
@@ -25,7 +25,7 @@ ${INPUT_HANDLING_INSTRUCTION}
 採点の方法:
 - 強みごとの回答を、その強みと結び付くかどうかを根拠にして評価し、固有プロセスのコア度は、根拠のある最高点にする。
 - 回答に、強みとの関係を示す根拠が無いときは、0点にする。回答の長さや丁寧さでは採点しない。
-- 「わからない・特になし」の回答は、評価しない。
+- 「${UNKNOWN_ANSWER_TEXT}」の回答は、評価しない。
 - 入力のすべての固有プロセスを、1つずつ採点する。processId は、入力の固有プロセスのIDをそのまま使う。coreness は${CORENESS_MIN}から${CORENESS_MAX}の整数にする。
 
 scores の並び:

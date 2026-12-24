@@ -32,7 +32,7 @@ function buildFormPromptMessage(formGroupLabel: string): string {
 }
 
 const UNSPECIFIED_INDUSTRY_LABEL = "指定なし（全業種）";
-const BUSINESS_PLACEHOLDER = "ビジネスを選択";
+const BUSINESS_PLACEHOLDER = "小分類を選択";
 const NO_MATCH_PLACEHOLDER = "一致する候補がありません";
 
 function ProcessChoices(props: {
@@ -44,8 +44,11 @@ function ProcessChoices(props: {
 }) {
   const stages = props.input.stages.filter((stage) => props.candidates.some((process) => process.stageId === stage.id));
   return (
-    <fieldset className="field-group">
-      <legend>貴社で行っている事業部門の業務</legend>
+    <fieldset className="field-group field-group--divided" aria-labelledby="performed-processes-heading">
+      <div>
+        <h3 id="performed-processes-heading">貴社で行なっている業務</h3>
+        <p className="description">貴社で行っている業務を全て選択してください</p>
+      </div>
       {stages.map((stage) => (
         <div key={stage.id}>
           <p className="stage-name">{stage.name}</p>
@@ -106,7 +109,7 @@ export function BusinessOverviewStep(props: {
     <>
       <div className="two-columns">
         <div className="field">
-          <label htmlFor="industry-select">業種</label>
+          <label htmlFor="industry-select">大分類</label>
           <select
             id="industry-select"
             value={draft.industryId}
@@ -125,17 +128,9 @@ export function BusinessOverviewStep(props: {
           </select>
         </div>
         <div className="field">
-          <label htmlFor="business-search">ビジネス</label>
-          <input
-            id="business-search"
-            type="search"
-            placeholder="ビジネスを検索"
-            value={query}
-            disabled={props.isDisabled}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+          <label htmlFor="business-select">小分類</label>
           <select
-            aria-label="ビジネスの候補"
+            id="business-select"
             value={draft.businessId}
             disabled={props.isDisabled}
             onChange={(event) => {
@@ -155,12 +150,24 @@ export function BusinessOverviewStep(props: {
               </option>
             ))}
           </select>
+          <input
+            id="business-search"
+            type="search"
+            aria-label="小分類の検索"
+            placeholder="小分類を検索"
+            value={query}
+            disabled={props.isDisabled}
+            onChange={(event) => setQuery(event.target.value)}
+          />
         </div>
       </div>
       {props.errors.business ? <StatusMessage tone="error">{props.errors.business}</StatusMessage> : null}
 
-      <fieldset className="field-group field-group--divided">
-        <legend>お客様が自社を選ぶ理由は何だと思いますか？</legend>
+      <fieldset className="field-group field-group--divided" aria-labelledby="company-strengths-heading">
+        <div>
+          <h3 id="company-strengths-heading">貴社の強み</h3>
+          <p className="description">お客様が貴社を選ぶ理由は何だと思いますか？　自由に回答してください</p>
+        </div>
         {draft.strengths.map((strength, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: 強みの入力欄は3つ固定で並び替えない
           <div key={index} className="field">
@@ -179,8 +186,11 @@ export function BusinessOverviewStep(props: {
       </fieldset>
 
       {neededFormGroups.map((group) => (
-        <fieldset key={group} className="field-group">
-          <legend>{`貴社が行っている${FORM_GROUP_LABELS[group]}（1つ以上選択）`}</legend>
+        <fieldset key={group} className="field-group field-group--divided" aria-labelledby={`${group}-form-heading`}>
+          <div>
+            <h3 id={`${group}-form-heading`}>{FORM_GROUP_LABELS[group]}</h3>
+            <p className="description">貴社が行っている{FORM_GROUP_LABELS[group]}を全て選択してください</p>
+          </div>
           <div className="choice-grid">
             {neededForms
               .filter((form) => form.formGroup === group)

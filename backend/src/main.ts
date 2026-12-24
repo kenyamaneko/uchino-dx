@@ -2,7 +2,7 @@ import { createClaudeClient } from "./adapter/ai/claudeClient";
 import { ClaudeCorenessScorer } from "./adapter/ai/claudeCorenessScorer";
 import { ClaudeIndirectTaskAnalyzer } from "./adapter/ai/claudeIndirectTaskAnalyzer";
 import { ClaudeInvestmentProposer } from "./adapter/ai/claudeInvestmentProposer";
-import { ClaudeProcessLinkReader } from "./adapter/ai/claudeProcessLinkReader";
+import { ClaudeIssueDegreeScorer } from "./adapter/ai/claudeIssueDegreeScorer";
 import { ClaudeQuestionGenerator } from "./adapter/ai/claudeQuestionGenerator";
 import { D1BusinessChoicesReader } from "./adapter/database/d1BusinessChoicesReader";
 import { D1BusinessProductReader } from "./adapter/database/d1BusinessProductReader";
@@ -21,7 +21,6 @@ import { createGetBusinessChoices } from "./usecase/getBusinessChoices";
 import { createGetDailyLimitStatus } from "./usecase/getDailyLimitStatus";
 import { createGetDiagnosisInput } from "./usecase/getDiagnosisInput";
 import { createListIndirectTasks } from "./usecase/listIndirectTasks";
-import { createReadProcessLinks } from "./usecase/readProcessLinks";
 
 export { AiUsageCounterObject } from "./adapter/usage/aiUsageCounterObject";
 
@@ -46,12 +45,6 @@ export default {
         questionGenerator: new ClaudeQuestionGenerator(claudeClient),
         consumeAiOperation,
       }),
-      readProcessLinks: createReadProcessLinks({
-        businessChoicesReader,
-        diagnosisInputReader,
-        processLinkReader: new ClaudeProcessLinkReader(claudeClient),
-        consumeAiOperation,
-      }),
       diagnose: createDiagnose({
         businessChoicesReader,
         diagnosisInputReader,
@@ -59,6 +52,7 @@ export default {
         businessProductReader: new D1BusinessProductReader(db),
         indirectProductReader: new D1IndirectProductReader(db),
         corenessScorer: new ClaudeCorenessScorer(claudeClient),
+        issueDegreeScorer: new ClaudeIssueDegreeScorer(claudeClient),
         indirectTaskAnalyzer: new ClaudeIndirectTaskAnalyzer(claudeClient),
         investmentProposer: new ClaudeInvestmentProposer(claudeClient),
         consumeAiOperation,

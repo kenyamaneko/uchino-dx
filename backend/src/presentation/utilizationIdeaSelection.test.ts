@@ -13,7 +13,7 @@ const { invoicing } = MASTER_B_IDS.indirectTask;
 
 const MATERIAL_ORDER_REQUEST = buildDiagnoseRequest({
   laborSavingProcesses: [
-    buildLaborSavingAnswer(materialOrder, { dedicatedCount: 1 }),
+    buildLaborSavingAnswer(materialOrder, { workloadDegree: 50 }),
     buildLaborSavingAnswer(dailyReport, { hasIssue: false }),
   ],
 });
@@ -48,7 +48,7 @@ describe("[診断]活用案の選定", () => {
           Given:
             "AI が、製品Aを適合と判定して候補に挙げ、製品Aを「日報を書く」に使う活用案「日々の記録に使う」を挙げるとき",
           When: [
-            "診断送信 API に、販売形態「店舗」、困りごとがある「材料を発注する」(専任 1 人)、困りごとがない「日報を書く」を指定して呼び出す",
+            "診断送信 API に、販売形態「店舗」、困りごとがある「材料を発注する」(負担の度合い 50)、困りごとがない「日報を書く」を指定して呼び出す",
           ],
           Then: "活用案は、製品Aを「日報を書く」に使う「日々の記録に使う」の 1 件になる",
         },
@@ -74,7 +74,7 @@ describe("[診断]活用案の選定", () => {
           Given:
             "AI が、製品Eを適合と判定して候補に挙げ、製品Eを「日報を書く」に使う活用案「日々の記録に使う」を挙げるとき",
           When: [
-            "診断送信 API に、販売形態「店舗」、困りごとがある「請求書発行」(専任 1 人)、困りごとがない「日報を書く」を指定して呼び出す",
+            "診断送信 API に、販売形態「店舗」、困りごとがある「請求書発行」(負担の度合い 50)、困りごとがない「日報を書く」を指定して呼び出す",
           ],
           Then: "活用案は、製品Eを「日報を書く」に使う「日々の記録に使う」の 1 件になる",
         },
@@ -91,7 +91,7 @@ describe("[診断]活用案の選定", () => {
         },
         buildDiagnoseRequest({
           laborSavingProcesses: [buildLaborSavingAnswer(dailyReport, { hasIssue: false })],
-          indirectTasks: [buildIndirectTaskAnswer(invoicing, { dedicatedCount: 1 })],
+          indirectTasks: [buildIndirectTaskAnswer(invoicing, { workloadDegree: 50 })],
         }),
       );
 
@@ -106,7 +106,7 @@ describe("[診断]活用案の選定", () => {
           Given:
             "AI が、製品Aを適合と判定して候補に挙げ、製品Aをユーザーが選ばなかった「在庫を数える」に使う活用案「在庫の記録に使う」を挙げるとき",
           When: [
-            "診断送信 API に、販売形態「店舗」、困りごとがある「材料を発注する」(専任 1 人)、困りごとがない「日報を書く」を指定して呼び出す",
+            "診断送信 API に、販売形態「店舗」、困りごとがある「材料を発注する」(負担の度合い 50)、困りごとがない「日報を書く」を指定して呼び出す",
           ],
           Then: "活用案は、製品Aを「在庫を数える」に使う「在庫の記録に使う」の 1 件になる",
         },
@@ -153,7 +153,7 @@ describe("[診断]活用案の選定", () => {
           {
             Given: row.given,
             When: [
-              "診断送信 API に、販売形態「店舗」、困りごとがある「材料を発注する」(専任 1 人)、困りごとがない「日報を書く」を指定して呼び出す",
+              "診断送信 API に、販売形態「店舗」、困りごとがある「材料を発注する」(負担の度合い 50)、困りごとがない「日報を書く」を指定して呼び出す",
             ],
             Then: "活用案は 0 件になる",
           },

@@ -1,4 +1,5 @@
 import { OFFENSE_INVESTMENT_MIN_CORENESS } from "./coreness";
+import { ISSUE_DEGREE_MAX, type IssueDegree } from "./issueDegree";
 
 export const DEFENSE_INVESTMENT_TARGET_COUNT = 3;
 
@@ -37,41 +38,40 @@ export type DefenseInvestmentEvaluation = {
   readonly type: "process" | "indirect_task";
   readonly id: string;
   readonly order: number;
-  readonly hasIssue: boolean;
-  readonly notIntroducedFullTimeEquivalent: number | undefined;
+  readonly issueDegree: IssueDegree;
+  readonly workloadDegree: number;
+  readonly systemPercent: number;
 };
 
-type MeasuredDefenseInvestmentEvaluation = DefenseInvestmentEvaluation & {
-  readonly notIntroducedFullTimeEquivalent: number;
-};
+const PERCENT_TOTAL = 100;
+const ISSUE_DEGREE_WEIGHT = 60;
+const WORKLOAD_DEGREE_WEIGHT = 20;
+const NOT_INTRODUCED_WEIGHT = 20;
 
-/** 守りの投資の候補になるかどうか。困りごとがあり、システム未導入分の専任換算人数を算定でき、その人数が0人より多い。 */
-function isDefenseInvestmentCandidate(
-  evaluation: DefenseInvestmentEvaluation,
-): evaluation is MeasuredDefenseInvestmentEvaluation {
+function isDefenseInvestmentCandidate(evaluation: DefenseInvestmentEvaluation): boolean {
+  return evaluation.issueDegree > 0 && evaluation.workloadDegree > 0 && evaluation.systemPercent < PERCENT_TOTAL;
+}
+
+function calculateDefenseInvestmentPriority(evaluation: DefenseInvestmentEvaluation): number {
+  // 同点の比較で丸め誤差を生まないため、100点満点の優先度を100倍した整数で比較する。
   return (
-    evaluation.hasIssue &&
-    evaluation.notIntroducedFullTimeEquivalent !== undefined &&
-    evaluation.notIntroducedFullTimeEquivalent > 0
+    (evaluation.issueDegree * ISSUE_DEGREE_WEIGHT * PERCENT_TOTAL) / ISSUE_DEGREE_MAX +
+    evaluation.workloadDegree * WORKLOAD_DEGREE_WEIGHT +
+    (PERCENT_TOTAL - evaluation.systemPercent) * NOT_INTRODUCED_WEIGHT
   );
 }
 
 function compareDefenseInvestmentEvaluations(
-  left: MeasuredDefenseInvestmentEvaluation,
-  right: MeasuredDefenseInvestmentEvaluation,
+  left: DefenseInvestmentEvaluation,
+  right: DefenseInvestmentEvaluation,
 ): number {
-  if (left.notIntroducedFullTimeEquivalent !== right.notIntroducedFullTimeEquivalent) {
-    return right.notIntroducedFullTimeEquivalent - left.notIntroducedFullTimeEquivalent;
-  }
+  const difference = calculateDefenseInvestmentPriority(right) - calculateDefenseInvestmentPriority(left);
+  if (difference !== 0) return difference;
   if (left.type !== right.type) return left.type === "indirect_task" ? -1 : 1;
   return left.order - right.order;
 }
 
-/**
- * 守りの投資の候補を選ぶ。困りごとがある業務を、システム未導入分の専任換算人数が多い順に3件。
- * システム未導入分の専任換算人数を算定できない業務と、その人数が0人の業務は選ばない。
- * 同じ人数のときは、間接業務を先にして導入しやすさの順位が小さいものから、固有プロセスどうしは表示順が早いものから選ぶ。
- */
+/** 守りの投資の候補を優先度順に選ぶ。 */
 export function selectDefenseInvestmentTargets(
   evaluations: readonly DefenseInvestmentEvaluation[],
 ): DefenseInvestmentEvaluation[] {
@@ -81,28 +81,22 @@ export function selectDefenseInvestmentTargets(
     .slice(0, DEFENSE_INVESTMENT_TARGET_COUNT);
 }
 
-/**
- * 提案が1件もないときの理由の種別。
- * 攻めの投資: no_related_process（コア度が2点以上の固有プロセスがない）。
- * 守りの投資: no_labor_saving_issue（困りごとのある業務がない）、
- * labor_saving_systemized（困りごとのある業務のうち、専任換算人数を算定できるものが1件以上あり、算定できるものはすべて、システム未導入分の専任換算人数が0人）、
- * labor_saving_unmeasurable（困りごとのある業務のうち、専任換算人数を算定できないものがある）。
- */
+/** 提案が1件もないときの理由の種別。 */
 export type NoProposalReason =
   | "no_related_process"
   | "no_labor_saving_issue"
   | "labor_saving_systemized"
-  | "labor_saving_unmeasurable";
+  | "labor_saving_no_workload";
 
 function listDefenseInvestmentReasons(evaluations: readonly DefenseInvestmentEvaluation[]): NoProposalReason[] {
-  const withIssue = evaluations.filter(({ hasIssue }) => hasIssue);
+  const withIssue = evaluations.filter(({ issueDegree }) => issueDegree > 0);
   if (withIssue.length === 0) return ["no_labor_saving_issue"];
   const reasons: NoProposalReason[] = [];
-  if (withIssue.some(({ notIntroducedFullTimeEquivalent }) => notIntroducedFullTimeEquivalent === 0)) {
+  if (withIssue.some(({ systemPercent }) => systemPercent === PERCENT_TOTAL)) {
     reasons.push("labor_saving_systemized");
   }
-  if (withIssue.some(({ notIntroducedFullTimeEquivalent }) => notIntroducedFullTimeEquivalent === undefined)) {
-    reasons.push("labor_saving_unmeasurable");
+  if (withIssue.some(({ workloadDegree }) => workloadDegree === 0)) {
+    reasons.push("labor_saving_no_workload");
   }
   return reasons;
 }

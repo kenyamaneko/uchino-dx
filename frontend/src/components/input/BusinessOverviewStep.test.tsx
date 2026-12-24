@@ -37,21 +37,21 @@ async function openBusinessOverview(): Promise<UserEvent> {
   server.use(http.get(API_PATHS.businessChoices, () => HttpResponse.json(businessChoices)));
   const { user } = renderApp();
   await startDiagnosis(user);
-  await screen.findByRole("combobox", { name: "ビジネスの候補" });
+  await screen.findByRole("combobox", { name: "小分類" });
   return user;
 }
 
 async function selectIndustry(user: UserEvent, name: string): Promise<void> {
-  const select = screen.getByRole("combobox", { name: "業種" });
+  const select = screen.getByRole("combobox", { name: "大分類" });
   await user.selectOptions(select, within(select).getByRole("option", { name }));
 }
 
 async function searchBusiness(user: UserEvent, text: string): Promise<void> {
-  await user.type(screen.getByRole("searchbox", { name: "ビジネス" }), text);
+  await user.type(screen.getByRole("searchbox", { name: "小分類の検索" }), text);
 }
 
 function listBusinessCandidates(): string[] {
-  const select = screen.getByRole("combobox", { name: "ビジネスの候補" });
+  const select = screen.getByRole("combobox", { name: "小分類" });
   return within(select)
     .getAllByRole("option")
     .map((option) => option.textContent ?? "");
@@ -63,8 +63,8 @@ describe("[診断の入力]ビジネスの検索", () => {
       steps: [
         {
           Given: GIVEN_BUSINESSES,
-          When: ["ビジネスの検索がある事業概要の入力画面を開く"],
-          Then: "事業概要の「ビジネスの候補」は、順に「石材加工 — 製造業」「パン製造 — 製造業」「ＥＣサイト運営 — 卸売業、小売業」「雑貨小売 — 卸売業、小売業」になる",
+          When: ["ビジネスの検索欄「小分類の検索」がある事業概要の入力画面を開く"],
+          Then: "事業概要の「小分類」は、順に「石材加工 — 製造業」「パン製造 — 製造業」「ＥＣサイト運営 — 卸売業、小売業」「雑貨小売 — 卸売業、小売業」になる",
         },
       ],
     },
@@ -86,8 +86,8 @@ describe("[診断の入力]ビジネスの検索", () => {
       steps: [
         {
           Given: GIVEN_BUSINESSES,
-          When: ["事業概要のビジネスの検索欄に「製造業」を入力する"],
-          Then: "事業概要の「ビジネスの候補」は、順に「石材加工 — 製造業」「パン製造 — 製造業」になる",
+          When: ["事業概要のビジネスの検索で、検索欄「小分類の検索」に「製造業」を入力する"],
+          Then: "事業概要の「小分類」は、順に「石材加工 — 製造業」「パン製造 — 製造業」になる",
         },
       ],
     },
@@ -105,8 +105,8 @@ describe("[診断の入力]ビジネスの検索", () => {
       steps: [
         {
           Given: GIVEN_BUSINESSES,
-          When: ["事業概要のビジネスの検索で、「業種」の「卸売業、小売業」を選ぶ"],
-          Then: "事業概要の「ビジネスの候補」は、順に「ＥＣサイト運営」「雑貨小売」になる",
+          When: ["事業概要のビジネスの検索で、「大分類」の「卸売業、小売業」を選ぶ"],
+          Then: "事業概要の「小分類」は、順に「ＥＣサイト運営」「雑貨小売」になる",
         },
       ],
     },
@@ -125,10 +125,10 @@ describe("[診断の入力]ビジネスの検索", () => {
         {
           Given: GIVEN_BUSINESSES,
           When: [
-            "事業概要のビジネスの検索で、「業種」の「卸売業、小売業」を選ぶ",
-            "事業概要のビジネスの検索欄に「雑貨」を入力する",
+            "事業概要のビジネスの検索で、「大分類」の「卸売業、小売業」を選ぶ",
+            "事業概要のビジネスの検索で、検索欄「小分類の検索」に「雑貨」を入力する",
           ],
-          Then: "事業概要の「ビジネスの候補」は「雑貨小売」だけになる",
+          Then: "事業概要の「小分類」は「雑貨小売」だけになる",
         },
       ],
     },
@@ -148,10 +148,10 @@ describe("[診断の入力]ビジネスの検索", () => {
         {
           Given: GIVEN_BUSINESSES,
           When: [
-            "事業概要のビジネスの検索で、「業種」の「製造業」を選ぶ",
-            "事業概要のビジネスの検索欄に「製造業」を入力する",
+            "事業概要のビジネスの検索で、「大分類」の「製造業」を選ぶ",
+            "事業概要のビジネスの検索で、検索欄「小分類の検索」に「製造業」を入力する",
           ],
-          Then: "事業概要の「ビジネスの候補」は「一致する候補がありません」だけになる",
+          Then: "事業概要の「小分類」は「一致する候補がありません」だけになる",
         },
       ],
     },
@@ -170,8 +170,8 @@ describe("[診断の入力]ビジネスの検索", () => {
       steps: [
         {
           Given: GIVEN_BUSINESSES,
-          When: ["事業概要のビジネスの検索欄に半角小文字の「ec」を入力する"],
-          Then: "事業概要の「ビジネスの候補」は「ＥＣサイト運営 — 卸売業、小売業」だけになる",
+          When: ["事業概要のビジネスの検索で、検索欄「小分類の検索」に半角小文字の「ec」を入力する"],
+          Then: "事業概要の「小分類」は「ＥＣサイト運営 — 卸売業、小売業」だけになる",
         },
       ],
     },

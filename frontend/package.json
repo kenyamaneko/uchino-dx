@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@uchino-dx/api-contract": "file:../contract",
-    "mermaid": "^12.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"

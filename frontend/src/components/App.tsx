@@ -32,8 +32,7 @@ export function App(props: { readonly dependencies: Dependencies }) {
     navigation.moveTo({ kind: "input", step });
   }
 
-  function startNewDiagnosis(): void {
-    controller.resetDiagnosis();
+  function returnHome(): void {
     navigation.returnToStart();
   }
 
@@ -74,13 +73,17 @@ export function App(props: { readonly dependencies: Dependencies }) {
     return (
       <DependenciesProvider value={props.dependencies}>
         {warning}
-        <ResultPage diagnosis={session.diagnosis} onStartNew={startNewDiagnosis} />
+        <ResultPage
+          diagnosis={session.diagnosis}
+          onBackToHome={returnHome}
+          onOpenPrivacyPolicy={() => navigation.moveTo({ kind: "privacyPolicy" })}
+        />
       </DependenciesProvider>
     );
   }
   return (
     <DependenciesProvider value={props.dependencies}>
-      <AppHeader />
+      {navigation.screen.kind === "home" ? null : <AppHeader />}
       {warning}
       {renderPage(navigation.screen)}
     </DependenciesProvider>

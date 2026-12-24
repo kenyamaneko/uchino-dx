@@ -72,9 +72,9 @@ describe("[診断]提案がない理由の判定", () => {
     {
       steps: [
         {
-          Given: "AI が「製法を決める」のコア度を 1 点と採点するとき",
+          Given: "AI が「製法を決める」のコア度を 1 点、「材料を発注する」の困り度合いを 2 点と採点するとき",
           When: [
-            "診断送信 API に、「製法を決める」の自由記述の回答と、困りごとがある「材料を発注する」(専任 1 人、システムの割合 100%) を指定して呼び出す",
+            "診断送信 API に、「製法を決める」の自由記述の回答と、困りごとがある「材料を発注する」(負担の度合い 50、システムの割合 100%) を指定して呼び出す",
           ],
           Then: "提案がない理由は、順に「強みと関連するプロセスが見つからない」「システム化が十分に進んでいる」になる",
         },
@@ -85,7 +85,7 @@ describe("[診断]提案がない理由の判定", () => {
 
       const reasons = await readNoProposalReasons({
         valueCreationProcesses: [buildRecipeAnswer()],
-        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { dedicatedCount: 1, systemPercent: 100 })],
+        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { workloadDegree: 50, systemPercent: 100 })],
       });
 
       expect(reasons).toEqual(["no_related_process", "labor_saving_systemized"]);
@@ -96,11 +96,11 @@ describe("[診断]提案がない理由の判定", () => {
     {
       steps: [
         {
-          Given: "AI が「製法を決める」のコア度を 1 点と採点するとき",
+          Given: "AI が「製法を決める」のコア度を 1 点、「材料を発注する」の困り度合いを 2 点と採点するとき",
           When: [
-            "診断送信 API に、「製法を決める」の自由記述の回答と、困りごとがある「材料を発注する」(専任も兼任も空欄) を指定して呼び出す",
+            "診断送信 API に、「製法を決める」の自由記述の回答と、困りごとがある「材料を発注する」(負担の度合い 0、システムの割合 0%) を指定して呼び出す",
           ],
-          Then: "提案がない理由は、順に「強みと関連するプロセスが見つからない」「人数を計算できない」になる",
+          Then: "提案がない理由は、順に「強みと関連するプロセスが見つからない」「困りごとのある業務の負担の度合いが 0 だった」になる",
         },
       ],
     },
@@ -109,10 +109,10 @@ describe("[診断]提案がない理由の判定", () => {
 
       const reasons = await readNoProposalReasons({
         valueCreationProcesses: [buildRecipeAnswer()],
-        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder)],
+        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { workloadDegree: 0, systemPercent: 0 })],
       });
 
-      expect(reasons).toEqual(["no_related_process", "labor_saving_unmeasurable"]);
+      expect(reasons).toEqual(["no_related_process", "labor_saving_no_workload"]);
     },
   );
 
@@ -120,35 +120,12 @@ describe("[診断]提案がない理由の判定", () => {
     {
       steps: [
         {
-          Given: "AI が「製法を決める」のコア度を 1 点と採点するとき",
+          Given:
+            "AI が「製法を決める」のコア度を 1 点、「材料を発注する」と「日報を書く」の困り度合いを 2 点と採点するとき",
           When: [
-            "診断送信 API に、「製法を決める」の自由記述の回答と、困りごとがある「材料を発注する」(専任 0 人) を指定して呼び出す",
+            "診断送信 API に、「製法を決める」の自由記述の回答と、どちらも困りごとがある「材料を発注する」(負担の度合い 50、システムの割合 100%) と「日報を書く」(負担の度合い 0、システムの割合 0%) を指定して呼び出す",
           ],
-          Then: "提案がない理由は、順に「強みと関連するプロセスが見つからない」「システム化が十分に進んでいる」になる",
-        },
-      ],
-    },
-    async () => {
-      mockAi({ coreness: 1 });
-
-      const reasons = await readNoProposalReasons({
-        valueCreationProcesses: [buildRecipeAnswer()],
-        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { dedicatedCount: 0 })],
-      });
-
-      expect(reasons).toEqual(["no_related_process", "labor_saving_systemized"]);
-    },
-  );
-
-  defineCase(
-    {
-      steps: [
-        {
-          Given: "AI が「製法を決める」のコア度を 1 点と採点するとき",
-          When: [
-            "診断送信 API に、「製法を決める」の自由記述の回答と、どちらも困りごとがある「材料を発注する」(専任 1 人、システムの割合 100%) と「日報を書く」(専任も兼任も空欄) を指定して呼び出す",
-          ],
-          Then: "提案がない理由は、順に「強みと関連するプロセスが見つからない」「システム化が十分に進んでいる」「人数を計算できない」になる",
+          Then: "提案がない理由は、順に「強みと関連するプロセスが見つからない」「システム化が十分に進んでいる」「困りごとのある業務の負担の度合いが 0 だった」になる",
         },
       ],
     },
@@ -158,12 +135,12 @@ describe("[診断]提案がない理由の判定", () => {
       const reasons = await readNoProposalReasons({
         valueCreationProcesses: [buildRecipeAnswer()],
         laborSavingProcesses: [
-          buildLaborSavingAnswer(materialOrder, { dedicatedCount: 1, systemPercent: 100 }),
-          buildLaborSavingAnswer(dailyReport),
+          buildLaborSavingAnswer(materialOrder, { workloadDegree: 50, systemPercent: 100 }),
+          buildLaborSavingAnswer(dailyReport, { workloadDegree: 0, systemPercent: 0 }),
         ],
       });
 
-      expect(reasons).toEqual(["no_related_process", "labor_saving_systemized", "labor_saving_unmeasurable"]);
+      expect(reasons).toEqual(["no_related_process", "labor_saving_systemized", "labor_saving_no_workload"]);
     },
   );
 
@@ -190,9 +167,9 @@ describe("[診断]提案がない理由の判定", () => {
     {
       steps: [
         {
-          Given: "AI が「製法を決める」のコア度を 1 点と採点するとき",
+          Given: "AI が「製法を決める」のコア度を 1 点、「材料を発注する」の困り度合いを 2 点と採点するとき",
           When: [
-            "診断送信 API に、「製法を決める」の自由記述の回答と、困りごとがある「材料を発注する」(専任 1 人) を指定して呼び出す",
+            "診断送信 API に、「製法を決める」の自由記述の回答と、困りごとがある「材料を発注する」(負担の度合い 50、システムの割合 0%) を指定して呼び出す",
           ],
           Then: "提案がない理由は空になる",
         },
@@ -203,7 +180,7 @@ describe("[診断]提案がない理由の判定", () => {
 
       const reasons = await readNoProposalReasons({
         valueCreationProcesses: [buildRecipeAnswer()],
-        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { dedicatedCount: 1 })],
+        laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { workloadDegree: 50, systemPercent: 0 })],
       });
 
       expect(reasons).toEqual([]);

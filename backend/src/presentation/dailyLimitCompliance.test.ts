@@ -2,12 +2,7 @@ import { API_PATHS, type ApiErrorResponse } from "@uchino-dx/api-contract";
 import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import { mockAi } from "../test/aiMock";
 import { prepareDiagnosisMasterB } from "../test/diagnosisMasterB";
-import {
-  buildDiagnoseRequest,
-  buildProcessLinksRequest,
-  buildQuestionsRequest,
-  buildRecipeAnswer,
-} from "../test/diagnosisRequests";
+import { buildDiagnoseRequest, buildQuestionsRequest, buildRecipeAnswer } from "../test/diagnosisRequests";
 import { defineCase } from "../test/testCase";
 import { type ApiCallOptions, postApi } from "../test/workerApi";
 
@@ -38,10 +33,6 @@ function sendDiagnosis(text: string, options: ApiCallOptions): Promise<Response>
 
 function sendQuestionGeneration(strength: string, options: ApiCallOptions): Promise<Response> {
   return postApi(API_PATHS.questions, buildQuestionsRequest([strength]), options);
-}
-
-function sendProcessLinksReading(text: string, options: ApiCallOptions): Promise<Response> {
-  return postApi(API_PATHS.processLinks, buildProcessLinksRequest({ text }), options);
 }
 
 async function readError(response: Response) {
@@ -114,52 +105,6 @@ describe("[クリティカルテスト]外部サービスの利用上限の遵�
 
       await sendQuestionGeneration(FIRST_STRENGTH, { totalLimit: 1, clientAddress: FIRST_CLIENT });
       const second = await sendQuestionGeneration(SECOND_STRENGTH, { totalLimit: 1, clientAddress: SECOND_CLIENT });
-
-      expect(await readError(second)).toEqual({ status: 429, code: "global_daily_limit_reached" });
-    },
-  );
-
-  defineCase(
-    {
-      steps: [
-        {
-          Given: "全体の利用上限が 1 回のとき",
-          When: [
-            "プロセスのつながりの読み取り API に、接続元 `203.0.113.1`、「製法を決める」の回答「毎朝、気温に合わせて水の量を変える」と「材料を発注する」を指定して呼び出す",
-            "プロセスのつながりの読み取り API に、接続元 `203.0.113.2`、「製法を決める」の回答「前の晩に材料を量っておく」と「材料を発注する」を指定して呼び出す",
-          ],
-          Then: "AI に届いた要求は、回答「毎朝、気温に合わせて水の量を変える」を含むプロセスのつながりの読み取りの 1 件だけになる",
-        },
-      ],
-    },
-    async () => {
-      const ai = mockAiWithoutProposalTargets();
-
-      await sendProcessLinksReading(FIRST_ANSWER, { totalLimit: 1, clientAddress: FIRST_CLIENT });
-      await sendProcessLinksReading(SECOND_ANSWER, { totalLimit: 1, clientAddress: SECOND_CLIENT });
-
-      expect(ai.requests).toEqual([{ kind: "links", content: expect.stringContaining(FIRST_ANSWER) }]);
-    },
-  );
-
-  defineCase(
-    {
-      steps: [
-        {
-          Given: "全体の利用上限が 1 回のとき",
-          When: [
-            "プロセスのつながりの読み取り API に、接続元 `203.0.113.1`、「製法を決める」の回答「毎朝、気温に合わせて水の量を変える」と「材料を発注する」を指定して呼び出す",
-            "プロセスのつながりの読み取り API に、接続元 `203.0.113.2`、「製法を決める」の回答「前の晩に材料を量っておく」と「材料を発注する」を指定して呼び出す",
-          ],
-          Then: "2 回目の呼び出しの応答は、全体の利用上限に達したことを示すエラーになる",
-        },
-      ],
-    },
-    async () => {
-      mockAiWithoutProposalTargets();
-
-      await sendProcessLinksReading(FIRST_ANSWER, { totalLimit: 1, clientAddress: FIRST_CLIENT });
-      const second = await sendProcessLinksReading(SECOND_ANSWER, { totalLimit: 1, clientAddress: SECOND_CLIENT });
 
       expect(await readError(second)).toEqual({ status: 429, code: "global_daily_limit_reached" });
     },

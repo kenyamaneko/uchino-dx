@@ -4,7 +4,6 @@ import type {
   IndirectTaskAnswer,
   Issue,
   LaborSavingProcessAnswer,
-  ReadProcessLinksRequest,
   StrengthAnswer,
   ValueCreationProcessAnswer,
 } from "@uchino-dx/api-contract";
@@ -17,7 +16,6 @@ import {
 } from "../domain/draft";
 import type { SelectedTasks } from "../domain/progress";
 import { listQuestionsForStrengths } from "../domain/questions";
-import { toWorkload } from "../domain/workload";
 import { assertNever } from "../utils/assertNever";
 
 function toIssue(issue: IssueDraft): Issue {
@@ -37,6 +35,7 @@ function buildStrengthAnswers(draft: InputDraft, processId: string): readonly St
   return listQuestionsForStrengths(draft.questions, processId, listEnteredStrengths(draft)).map(
     ({ strength, question }) => {
       const answer = getStrengthAnswer(draft, processId, strength);
+      if (answer.mode === "unanswered") throw new Error("強みの質問が未回答のまま診断を送ろうとした");
       return {
         strength,
         question,
@@ -72,7 +71,7 @@ function buildLaborSavingAnswers(draft: InputDraft, tasks: SelectedTasks): reado
       return {
         processId: process.id,
         issue: toIssue(answer.issue),
-        workload: toWorkload(answer.workload),
+        workloadDegree: answer.workloadDegree,
         systemization: answer.systemization,
       };
     });
@@ -84,7 +83,7 @@ function buildIndirectTaskAnswers(draft: InputDraft, tasks: SelectedTasks): read
     return {
       indirectTaskId: task.id,
       issue: toIssue(answer.issue),
-      workload: toWorkload(answer.workload),
+      workloadDegree: answer.workloadDegree,
       systemization: answer.systemization,
     };
   });
@@ -99,17 +98,5 @@ export function buildDiagnoseRequest(draft: InputDraft, tasks: SelectedTasks): D
     valueCreationProcesses: buildValueCreationAnswers(draft, tasks),
     laborSavingProcesses: buildLaborSavingAnswers(draft, tasks),
     indirectTasks: buildIndirectTaskAnswers(draft, tasks),
-  };
-}
-
-/** プロセスのつながりの読み取り API のリクエスト。回答された固有プロセスだけを渡す。 */
-export function buildReadProcessLinksRequest(draft: InputDraft, tasks: SelectedTasks): ReadProcessLinksRequest {
-  return {
-    businessId: draft.businessId,
-    valueCreationProcesses: buildValueCreationAnswers(draft, tasks),
-    laborSavingProcesses: buildLaborSavingAnswers(draft, tasks).map(({ processId, systemization }) => ({
-      processId,
-      systemization,
-    })),
   };
 }

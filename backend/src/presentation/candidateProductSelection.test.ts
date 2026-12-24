@@ -12,10 +12,10 @@ const { materialOrder } = MASTER_B_IDS.process;
 const { invoicing } = MASTER_B_IDS.indirectTask;
 
 const MATERIAL_ORDER_REQUEST = buildDiagnoseRequest({
-  laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { dedicatedCount: 1 })],
+  laborSavingProcesses: [buildLaborSavingAnswer(materialOrder, { workloadDegree: 50 })],
 });
 const INVOICING_REQUEST = buildDiagnoseRequest({
-  indirectTasks: [buildIndirectTaskAnswer(invoicing, { dedicatedCount: 1 })],
+  indirectTasks: [buildIndirectTaskAnswer(invoicing, { workloadDegree: 50 })],
 });
 
 beforeEach(async () => {
@@ -45,7 +45,7 @@ describe("[診断]候補製品の選定", () => {
         {
           Given:
             "AI が、製品Aは適合する、製品Bは要件の一部だけを満たす、製品Cは適合しないと判定し、製品A、製品B、製品Cの順に候補に挙げるとき",
-          When: ["診断送信 API に、困りごとがある「材料を発注する」(専任 1 人) を指定して呼び出す"],
+          When: ["診断送信 API に、困りごとがある「材料を発注する」(負担の度合い 50) を指定して呼び出す"],
           Then: "「材料を発注する」の提案の候補製品は、順に製品A (適合する) と製品B (要件の一部だけを満たす) になる",
         },
       ],
@@ -79,7 +79,7 @@ describe("[診断]候補製品の選定", () => {
         {
           Given:
             "AI が、製品Aを、登録済みの「https://example.com/evidence/a1」と登録の無い「https://example.com/evidence/x」を根拠に適合と判定し、候補に挙げるとき",
-          When: ["診断送信 API に、困りごとがある「材料を発注する」(専任 1 人) を指定して呼び出す"],
+          When: ["診断送信 API に、困りごとがある「材料を発注する」(負担の度合い 50) を指定して呼び出す"],
           Then: "製品Aの根拠URLは「https://example.com/evidence/a1」だけになる",
         },
       ],
@@ -155,7 +155,7 @@ describe("[診断]候補製品の選定", () => {
         steps: [
           {
             Given: row.given,
-            When: ["診断送信 API に、困りごとがある「材料を発注する」(専任 1 人) を指定して呼び出す"],
+            When: ["診断送信 API に、困りごとがある「材料を発注する」(負担の度合い 50) を指定して呼び出す"],
             Then: "「材料を発注する」の提案の候補製品は 0 件になる",
           },
         ],
@@ -173,7 +173,7 @@ describe("[診断]候補製品の選定", () => {
       steps: [
         {
           Given: "AI が、ビジネス別製品の製品Aを適合と判定し、候補に挙げるとき",
-          When: ["診断送信 API に、困りごとがある「請求書発行」(専任 1 人) を指定して呼び出す"],
+          When: ["診断送信 API に、困りごとがある「請求書発行」(負担の度合い 50) を指定して呼び出す"],
           Then: "「請求書発行」の提案の候補製品は 0 件になる",
         },
       ],
@@ -196,7 +196,7 @@ describe("[診断]候補製品の選定", () => {
       steps: [
         {
           Given: "AI が、製品A、製品B、製品Cを適合と判定し、製品A、製品B、製品Cの順に候補に挙げるとき",
-          When: ["診断送信 API に、困りごとがある「材料を発注する」(専任 1 人) を指定して呼び出す"],
+          When: ["診断送信 API に、困りごとがある「材料を発注する」(負担の度合い 50) を指定して呼び出す"],
           Then: "「材料を発注する」の提案の候補製品は、順に製品A、製品B、製品Cになる",
         },
       ],
@@ -219,7 +219,7 @@ describe("[診断]候補製品の選定", () => {
       steps: [
         {
           Given: "AI が、製品A、製品B、製品C、製品Dを適合と判定し、製品D、製品C、製品B、製品Aの順に候補に挙げるとき",
-          When: ["診断送信 API に、困りごとがある「材料を発注する」(専任 1 人) を指定して呼び出す"],
+          When: ["診断送信 API に、困りごとがある「材料を発注する」(負担の度合い 50) を指定して呼び出す"],
           Then: "「材料を発注する」の提案の候補製品は、順に製品D、製品C、製品Bになる",
         },
       ],
@@ -243,7 +243,7 @@ describe("[診断]候補製品の選定", () => {
         {
           Given:
             "AI が、市場分類「請求」と「経理」に登録された製品Eを、「経理」の根拠URL「https://example.com/evidence/e2」を根拠に適合と判定し、候補に挙げるとき",
-          When: ["診断送信 API に、困りごとがある「請求書発行」(専任 1 人) を指定して呼び出す"],
+          When: ["診断送信 API に、困りごとがある「請求書発行」(負担の度合い 50) を指定して呼び出す"],
           Then: "「請求書発行」の提案の候補製品は、根拠URL「https://example.com/evidence/e2」の製品Eになる",
         },
       ],

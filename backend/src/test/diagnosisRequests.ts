@@ -4,7 +4,6 @@ import {
   type IndirectTaskAnswer,
   type LaborSavingProcessAnswer,
   PERCENT_TOTAL,
-  type ReadProcessLinksRequest,
   type Systemization,
   type ValueCreationProcessAnswer,
 } from "@uchino-dx/api-contract";
@@ -17,13 +16,11 @@ const DEFAULT_ISSUE_DETAIL = "手作業が多い";
 /** 価値創出の固有プロセス「製法を決める」の回答のうち、ケースで指定する内容。 */
 export type RecipeAnswerFields = { readonly strength?: string; readonly text?: string };
 
-/** 省力化の業務の回答のうち、ケースで指定する内容。指定の無い人数と時間配分は空欄、システムの割合は 0% にする。 */
+/** 省力化の業務の回答のうち、ケースで指定する内容。指定の無い負担の度合いは 0、システムの割合は 0% にする。 */
 export type LaborFields = {
   readonly hasIssue?: boolean;
   readonly issueDetail?: string;
-  readonly dedicatedCount?: number;
-  readonly concurrentCount?: number;
-  readonly concurrentTimeSharePercent?: number;
+  readonly workloadDegree?: number;
   readonly systemPercent?: number;
 };
 
@@ -43,11 +40,7 @@ function buildLaborAnswerFields(fields: LaborFields) {
     issue: hasIssue
       ? ({ hasIssue: true, detail: fields.issueDetail ?? DEFAULT_ISSUE_DETAIL } as const)
       : ({ hasIssue: false } as const),
-    workload: {
-      dedicatedCount: fields.dedicatedCount ?? null,
-      concurrentCount: fields.concurrentCount ?? null,
-      concurrentTimeSharePercent: fields.concurrentTimeSharePercent ?? null,
-    },
+    workloadDegree: fields.workloadDegree ?? 0,
     systemization: buildSystemization(fields.systemPercent ?? 0),
   };
 }
@@ -95,15 +88,6 @@ export function buildQuestionsRequest(strengths: readonly string[]): GenerateQue
   return { businessId: MASTER_B_IDS.business, strengths, processIds: [MASTER_B_IDS.process.recipe] };
 }
 
-/** 「製法を決める」の回答と「材料を発注する」を指定した、プロセスのつながりの読み取りの要求の本文を作る。 */
-export function buildProcessLinksRequest(fields: RecipeAnswerFields = {}): ReadProcessLinksRequest {
-  return {
-    businessId: MASTER_B_IDS.business,
-    valueCreationProcesses: [buildRecipeAnswer(fields)],
-    laborSavingProcesses: [{ processId: MASTER_B_IDS.process.materialOrder, systemization: buildSystemization(0) }],
-  };
-}
-
 /** 診断内容が残らないことを確かめるための、強みと回答。 */
 export const SECRET_ANSWER = { strength: "秘伝の味", text: "秘伝の仕込み" };
 
@@ -112,6 +96,6 @@ export const SECRET_DIAGNOSE_REQUEST = buildDiagnoseRequest({
   strengths: [SECRET_ANSWER.strength],
   valueCreationProcesses: [buildRecipeAnswer(SECRET_ANSWER)],
   laborSavingProcesses: [
-    buildLaborSavingAnswer(MASTER_B_IDS.process.materialOrder, { dedicatedCount: 1, issueDetail: "発注が漏れる" }),
+    buildLaborSavingAnswer(MASTER_B_IDS.process.materialOrder, { workloadDegree: 50, issueDetail: "発注が漏れる" }),
   ],
 });

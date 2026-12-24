@@ -6,4 +6,5 @@ export const inputStepSchema = z.union([
   z.literal(INPUT_STEPS.businessOverview),
   z.literal(INPUT_STEPS.businessDivision),
   z.literal(INPUT_STEPS.indirectDepartment),
+  z.literal(INPUT_STEPS.cost),
 ]);

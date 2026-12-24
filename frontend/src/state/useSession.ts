@@ -29,8 +29,6 @@ export type SessionController = {
   readonly startDiagnosis: () => void;
   readonly updateDraft: (update: (draft: InputDraft) => InputDraft) => void;
   readonly completeDiagnosis: (diagnosis: StoredDiagnosisResult) => void;
-  /** 保持している入力と結果を消して、ホームに戻る。 */
-  readonly resetDiagnosis: () => void;
 };
 
 const EMPTY_SESSION: StoredSession = { draft: null, diagnosis: null };
@@ -62,11 +60,6 @@ export function useSession(store: SessionStore): SessionController {
     setSession({ draft: createInitialDraft(), diagnosis: null });
   }, [store]);
 
-  const resetDiagnosis = useCallback(() => {
-    setNotice(clearStore(store));
-    setSession(EMPTY_SESSION);
-  }, [store]);
-
   const updateDraft = useCallback((update: (draft: InputDraft) => InputDraft) => {
     setSession((current) => (current.draft ? { ...current, draft: update(current.draft) } : current));
   }, []);
@@ -75,5 +68,5 @@ export function useSession(store: SessionStore): SessionController {
     setSession((current) => ({ ...current, diagnosis }));
   }, []);
 
-  return { session, notice, startDiagnosis, updateDraft, completeDiagnosis, resetDiagnosis };
+  return { session, notice, startDiagnosis, updateDraft, completeDiagnosis };
 }

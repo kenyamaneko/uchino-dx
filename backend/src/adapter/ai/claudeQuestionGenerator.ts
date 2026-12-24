@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { QuestionDraft } from "../../domain/question";
 import type { QuestionGenerationRequest, QuestionGenerator } from "../../port/questionGenerator";
 import { CLAUDE_MODELS, type ClaudeClient, requestStructuredOutput } from "./claudeClient";
-import { INPUT_HANDLING_INSTRUCTION, PLAIN_LANGUAGE_INSTRUCTION } from "./prompts";
+import { INPUT_HANDLING_INSTRUCTION, PLAIN_LANGUAGE_INSTRUCTION, UNKNOWN_ANSWER_TEXT } from "./prompts";
 
 const MAX_OUTPUT_TOKENS = 16000;
 
@@ -28,7 +28,7 @@ ${PLAIN_LANGUAGE_INSTRUCTION}
 質問の書き方:
 - 「{固有プロセス名}のプロセスで、」から書き始める。
 - その固有プロセスと強みとの関係と、具体的な工夫を聞く。
-- 強みと関連があると決めつけない。関連がなければ「わからない・特になし」と答えられる聞き方にする。
+- 強みと関連があると決めつけない。関連がなければ「${UNKNOWN_ANSWER_TEXT}」と答えられる聞き方にする。
 - 経営者が答えやすい、短い平易な文にする。
 
 回答例の書き方:

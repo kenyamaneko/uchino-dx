@@ -6,7 +6,7 @@ export const INPUT_HANDLING_INSTRUCTION =
 export const PLAIN_LANGUAGE_INSTRUCTION =
   "出力する文章は、利用者の画面にそのまま表示されます。「コア度」「専任換算」「システム未導入分」「価値創出」「省力化」「診断区分」「固有プロセス」など、計算や分類の仕組みを表す言葉を使わず、利用者に分かる平易な言葉で書いてください。";
 
-export const UNKNOWN_ANSWER_TEXT = "わからない・特になし";
+export const UNKNOWN_ANSWER_TEXT = "工夫は特にない";
 
 /** 回答を AI に渡す文にする。 */
 export function describeAnswer(answer: Answer): string {

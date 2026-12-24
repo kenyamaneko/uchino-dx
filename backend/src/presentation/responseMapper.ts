@@ -6,8 +6,8 @@ import { ERROR_MESSAGES, toDailyLimitReachedCode } from "./errorResponse";
 
 function toLaborSavingFields(result: LaborSavingResult) {
   return {
-    fullTimeEquivalent: result.fullTimeEquivalent ?? null,
-    notIntroducedFullTimeEquivalent: result.notIntroducedFullTimeEquivalent ?? null,
+    workloadDegree: result.workloadDegree,
+    issueDegree: result.issueDegree,
     systemization: result.systemization,
     isProposalTarget: result.isProposalTarget,
   };
@@ -25,10 +25,9 @@ function toProposalResponse(proposal: Proposal): ProposalResponse {
     whatToDo: proposal.whatToDo,
     reason: proposal.reason,
     benefit: proposal.benefit,
-    implementationMethod: proposal.implementationMethod,
     problemSummary: proposal.problemSummary ?? null,
     candidateProducts: proposal.candidateProducts,
-    productConfirmation: proposal.productConfirmation,
+    implementationConfirmation: proposal.implementationConfirmation,
   };
 }
 

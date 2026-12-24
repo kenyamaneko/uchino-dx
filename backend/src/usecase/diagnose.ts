@@ -17,6 +17,7 @@ import {
   type InvestmentProposalRequest,
   type NonProposalTargetProcess,
 } from "../domain/investmentProposal";
+import { type IssueDegree, verifyIssueDegrees } from "../domain/issueDegree";
 import {
   type AnsweredProcess,
   listCandidateProcesses,
@@ -25,7 +26,6 @@ import {
 } from "../domain/processSelection";
 import { findNoProposalReasons, selectProposalTargets } from "../domain/proposalTargets";
 import { calculateSystemizationScore } from "../domain/systemization";
-import { calculateWorkloadEquivalent } from "../domain/workload";
 import type { BusinessChoicesReader } from "../port/businessChoicesReader";
 import type { BusinessProductReader } from "../port/businessProductReader";
 import type { CorenessScorer } from "../port/corenessScorer";
@@ -34,6 +34,7 @@ import type { IndirectProductReader } from "../port/indirectProductReader";
 import type { IndirectTaskAnalyzer } from "../port/indirectTaskAnalyzer";
 import type { IndirectTaskReader } from "../port/indirectTaskReader";
 import type { InvestmentProposer } from "../port/investmentProposer";
+import type { IssueDegreeScorer, IssueScoringTarget } from "../port/issueDegreeScorer";
 import { logWarn } from "../utils/logger";
 import type { ConsumeAiOperation } from "./aiOperationLimiter";
 import { findBusinessContext } from "./findBusinessContext";
@@ -52,6 +53,7 @@ type DiagnoseDependencies = {
   readonly businessProductReader: BusinessProductReader;
   readonly indirectProductReader: IndirectProductReader;
   readonly corenessScorer: CorenessScorer;
+  readonly issueDegreeScorer: IssueDegreeScorer;
   readonly indirectTaskAnalyzer: IndirectTaskAnalyzer;
   readonly investmentProposer: InvestmentProposer;
   readonly consumeAiOperation: ConsumeAiOperation;
@@ -74,15 +76,6 @@ function verifyAnswerStrengths(answers: DiagnosisAnswers): void {
       }
     }
   }
-}
-
-function compareFullTimeEquivalentDescending(
-  left: { readonly fullTimeEquivalent: number | undefined },
-  right: { readonly fullTimeEquivalent: number | undefined },
-): number {
-  if (left.fullTimeEquivalent === undefined) return right.fullTimeEquivalent === undefined ? 0 : 1;
-  if (right.fullTimeEquivalent === undefined) return -1;
-  return right.fullTimeEquivalent - left.fullTimeEquivalent;
 }
 
 function resolveIndirectTasks(indirectTasks: readonly IndirectTask[], answers: DiagnosisAnswers["indirectTasks"]) {
@@ -113,7 +106,7 @@ export function createDiagnose(dependencies: DiagnoseDependencies): Diagnose {
     strengths: readonly string[],
     valueCreationAnswers: readonly AnsweredProcess<ValueCreationProcessAnswer>[],
   ): Promise<Map<string, { readonly coreness: number; readonly corenessRank: number }>> {
-    // AI の呼び出しを、採点が要る固有プロセスがあるときだけにするため、回答がすべて「わからない・特になし」の固有プロセスは、AI に渡さず 0 点にする。
+    // AI の呼び出しを、採点が要る固有プロセスがあるときだけにするため、回答がすべて「工夫は特にない」の固有プロセスは、AI に渡さず 0 点にする。
     const scoringProcesses = valueCreationAnswers
       .filter(({ answer }) => !isAllUnknown(answer))
       .map(({ process, answer }) => ({ processId: process.id, processName: process.name, answers: answer.answers }));
@@ -181,7 +174,31 @@ export function createDiagnose(dependencies: DiagnoseDependencies): Diagnose {
 
     await dependencies.consumeAiOperation(clientAddress);
 
-    const scoresByProcessId = await scoreCoreness(answers.strengths, valueCreationAnswers);
+    const issueTargets: IssueScoringTarget[] = [
+      ...laborSavingAnswers.flatMap(({ process, answer }) =>
+        answer.issue.hasIssue ? [{ id: process.id, name: process.name, detail: answer.issue.detail }] : [],
+      ),
+      ...indirectTaskAnswers.flatMap(({ indirectTask, answer }) =>
+        answer.issue.hasIssue ? [{ id: indirectTask.id, name: indirectTask.name, detail: answer.issue.detail }] : [],
+      ),
+    ];
+    const [scoresByProcessId, issueDegrees] = await Promise.all([
+      scoreCoreness(answers.strengths, valueCreationAnswers),
+      issueTargets.length === 0
+        ? new Map<string, IssueDegree>()
+        : dependencies.issueDegreeScorer.scoreIssueDegrees(issueTargets).then((scores) =>
+            verifyIssueDegrees(
+              issueTargets.map((target) => target.id),
+              scores,
+            ),
+          ),
+    ]);
+    function readIssueDegree(id: string, hasIssue: boolean): IssueDegree {
+      if (!hasIssue) return 0;
+      const degree = issueDegrees.get(id);
+      if (degree === undefined) throw new Error(`困り度合いが決まっていない業務がある: ${id}`);
+      return degree;
+    }
     const scoredValueCreation = valueCreationAnswers.map(({ process, answer }) => {
       const score = scoresByProcessId.get(process.id);
       if (score === undefined) throw new Error(`コア度が決まっていない固有プロセスがある: ${process.id}`);
@@ -191,12 +208,12 @@ export function createDiagnose(dependencies: DiagnoseDependencies): Diagnose {
       process,
       order: getDiagnosisMasterOrder(process),
       answer,
-      equivalent: calculateWorkloadEquivalent(answer.workload, answer.systemization.systemPercent),
+      issueDegree: readIssueDegree(process.id, answer.issue.hasIssue),
     }));
     const evaluatedIndirectTasks = indirectTaskAnswers.map(({ indirectTask, answer }) => ({
       indirectTask,
       answer,
-      equivalent: calculateWorkloadEquivalent(answer.workload, answer.systemization.systemPercent),
+      issueDegree: readIssueDegree(indirectTask.id, answer.issue.hasIssue),
     }));
     const targetInput = {
       valueCreation: scoredValueCreation,
@@ -246,23 +263,23 @@ export function createDiagnose(dependencies: DiagnoseDependencies): Diagnose {
       }),
     );
     const laborSavingResults: LaborSavingProcessResult[] = evaluatedLaborSaving.map(
-      ({ process, answer, equivalent }) => ({
+      ({ process, answer, issueDegree }) => ({
         processId: process.id,
-        fullTimeEquivalent: equivalent?.fullTimeEquivalent,
-        notIntroducedFullTimeEquivalent: equivalent?.notIntroducedFullTimeEquivalent,
+        workloadDegree: answer.workloadDegree,
+        issueDegree,
         systemization: toSystemizationResult(answer.systemization),
         isProposalTarget: targetIds.has(process.id),
       }),
     );
     const indirectTaskResults: IndirectTaskResult[] = evaluatedIndirectTasks
-      .map(({ indirectTask, answer, equivalent }) => ({
+      .map(({ indirectTask, answer, issueDegree }) => ({
         indirectTaskId: indirectTask.id,
-        fullTimeEquivalent: equivalent?.fullTimeEquivalent,
-        notIntroducedFullTimeEquivalent: equivalent?.notIntroducedFullTimeEquivalent,
+        workloadDegree: answer.workloadDegree,
+        issueDegree,
         systemization: toSystemizationResult(answer.systemization),
         isProposalTarget: targetIds.has(indirectTask.id),
       }))
-      .sort(compareFullTimeEquivalentDescending);
+      .sort((left, right) => right.workloadDegree - left.workloadDegree);
 
     return {
       valueCreationResults,

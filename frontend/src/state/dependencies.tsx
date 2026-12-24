@@ -1,6 +1,5 @@
 import { createContext, type ReactNode, useContext } from "react";
 import type { DiagnosisApi } from "../port/diagnosisApi";
-import type { DiagramRenderer } from "../port/diagramRenderer";
 import type { NavigationHistory } from "../port/navigationHistory";
 import type { Printer } from "../port/printer";
 import type { SessionStore } from "../port/sessionStore";
@@ -10,7 +9,6 @@ export type Dependencies = {
   readonly api: DiagnosisApi;
   readonly sessionStore: SessionStore;
   readonly navigationHistory: NavigationHistory;
-  readonly diagramRenderer: DiagramRenderer;
   readonly printer: Printer;
 };
 

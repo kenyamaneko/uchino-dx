@@ -1,4 +1,4 @@
-import type { Issue, StrengthAnswer, Systemization, Workload } from "./answers";
+import type { Issue, StrengthAnswer, Systemization } from "./answers";
 
 /**
  * 価値創出のプロセスの回答。強みごとの回答とシステム化状況。
@@ -14,7 +14,7 @@ export type ValueCreationProcessAnswer = {
 export type LaborSavingProcessAnswer = {
   readonly processId: string;
   readonly issue: Issue;
-  readonly workload: Workload;
+  readonly workloadDegree: number;
   readonly systemization: Systemization;
 };
 
@@ -22,7 +22,7 @@ export type LaborSavingProcessAnswer = {
 export type IndirectTaskAnswer = {
   readonly indirectTaskId: string;
   readonly issue: Issue;
-  readonly workload: Workload;
+  readonly workloadDegree: number;
   readonly systemization: Systemization;
 };
 
@@ -40,7 +40,7 @@ export type DiagnoseRequest = {
   readonly indirectTasks: readonly IndirectTaskAnswer[];
 };
 
-/** システム化状況の点数（0から30）と内訳。 */
+/** システム化状況の点数（0から100）と内訳。 */
 export type SystemizationResult = {
   readonly score: number;
   readonly systemPercent: number;
@@ -56,14 +56,13 @@ export type ValueCreationProcessResult = {
   readonly isProposalTarget: boolean;
 };
 
-/**
- * 省力化の業務の診断結果。
- * 専任換算人数は、担当人数が未入力などで算定できないとき null。
- * システム未導入分の専任換算人数は、専任換算人数×(100−システムの割合)÷100。
- */
+/** 困り度合い。困りごとがないときは0、あるときは1から3。 */
+export type IssueDegree = 0 | 1 | 2 | 3;
+
+/** 省力化の業務の診断結果。負担の度合いは0から100。 */
 export type LaborSavingResult = {
-  readonly fullTimeEquivalent: number | null;
-  readonly notIntroducedFullTimeEquivalent: number | null;
+  readonly workloadDegree: number;
+  readonly issueDegree: IssueDegree;
   readonly systemization: SystemizationResult;
   readonly isProposalTarget: boolean;
 };
@@ -71,7 +70,7 @@ export type LaborSavingResult = {
 /** 省力化の固有プロセスの診断結果。 */
 export type LaborSavingProcessResult = LaborSavingResult & { readonly processId: string };
 
-/** 間接業務の診断結果。専任換算人数の多い順（算定できないものは最後）。 */
+/** 間接業務の診断結果。負担の度合いが大きい順。 */
 export type IndirectTaskResult = LaborSavingResult & { readonly indirectTaskId: string };
 
 /** 投資区分。攻めの投資は offenseInvestment、守りの投資は defenseInvestment。 */
@@ -100,8 +99,8 @@ export type CandidateProduct = {
 
 /**
  * 提案1件。
- * summary は提案の要点（「〜すること」の形）。problemSummary は間接業務の困りごとから読み取った問題の要約で、固有プロセスでは null。
- * productConfirmation は候補製品をまとめた確認事項。candidateProducts は最大3件で、空のときは製品を比較しない提案。
+ * summary は提案の要点（「〜する」の形）。problemSummary は間接業務の困りごとから読み取った問題の要約で、固有プロセスでは null。
+ * implementationConfirmation は導入前の確認事項。candidateProducts は最大3件で、空のときは製品を比較しない提案。
  */
 export type Proposal = {
   readonly kind: ProposalKind;
@@ -110,10 +109,9 @@ export type Proposal = {
   readonly whatToDo: string;
   readonly reason: string;
   readonly benefit: string;
-  readonly implementationMethod: string;
   readonly problemSummary: string | null;
   readonly candidateProducts: readonly CandidateProduct[];
-  readonly productConfirmation: string;
+  readonly implementationConfirmation: string;
 };
 
 /** 導入後に広げられる使い方。提案した製品を、提案の対象でない固有プロセスに使う案。 */
@@ -123,28 +121,27 @@ export type UtilizationIdea = {
   readonly processId: string;
   readonly processName: string;
   readonly idea: string;
-  readonly confirmations: readonly string[];
 };
 
 export const NO_PROPOSAL_REASONS = [
   "no_related_process",
   "no_labor_saving_issue",
   "labor_saving_systemized",
-  "labor_saving_unmeasurable",
+  "labor_saving_no_workload",
 ] as const;
 
 /**
  * 提案が1件もないときの理由の種別。
  * - no_related_process: 回答した価値創出のプロセスに、コア度が2点以上のものがない（価値創出のプロセスを1件も回答していない場合を含む）
  * - no_labor_saving_issue: 困りごとのある省力化の業務（省力化の固有プロセス・間接業務）がない
- * - labor_saving_systemized: 困りごとのある省力化の業務のうち、専任換算人数を算定できるものが1件以上あり、算定できるものはすべて、システム未導入分の専任換算人数が0人
- * - labor_saving_unmeasurable: 困りごとのある省力化の業務のうち、専任換算人数を算定できないものがある
+ * - labor_saving_systemized: 困りごとのある省力化の業務にシステムの割合が100%のものがある
+ * - labor_saving_no_workload: 困りごとのある省力化の業務に負担の度合いが0のものがある
  */
 export type NoProposalReason = (typeof NO_PROPOSAL_REASONS)[number];
 
 /**
  * 診断送信 API の応答。
- * proposals は表示順（攻めの投資が先で、コア度の高い順、同じコア度のときは AI がコア度の高い順に並べた順。守りの投資は、システム未導入分の専任換算人数の多い順）。
+ * proposals は表示順（攻めの投資が先で、コア度の高い順、同じコア度のときは AI がコア度の高い順に並べた順。守りの投資は、困り度合い・負担の度合い・システム未導入割合から算定した優先度の高い順）。
  * noProposalReasons は、proposals が空のときの理由の一覧で、当てはまる種別をすべて NO_PROPOSAL_REASONS の順に並べる。
  * proposals が1件でもあるときは空の配列。
  * hasExcludedCandidatesOrIdeas は、AI が挙げた候補製品または活用案のうち、診断結果に載せる条件を満たさず除いたものがあるとき true。

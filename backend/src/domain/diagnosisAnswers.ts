@@ -1,4 +1,4 @@
-/** 質問への回答。自由記述か、「わからない・特になし」。 */
+/** 質問への回答。自由記述か、「工夫は特にない」。 */
 export type Answer = { readonly kind: "text"; readonly text: string } | { readonly kind: "unknown" };
 
 /** 価値創出のプロセスで、強み1つに対する質問と回答。 */
@@ -10,13 +10,6 @@ export type StrengthAnswer = {
 
 /** 困りごと。「ある」のときだけ詳細を持つ。 */
 export type Issue = { readonly hasIssue: false } | { readonly hasIssue: true; readonly detail: string };
-
-/** 専任人数・兼任人数と時間配分。空欄は undefined。 */
-export type Workload = {
-  readonly dedicatedCount: number | undefined;
-  readonly concurrentCount: number | undefined;
-  readonly concurrentTimeSharePercent: number | undefined;
-};
 
 /** システム化状況。3つの割合は10%刻みで合計100%。 */
 export type Systemization = {
@@ -38,7 +31,7 @@ export type ValueCreationProcessAnswer = {
 export type LaborSavingProcessAnswer = {
   readonly processId: string;
   readonly issue: Issue;
-  readonly workload: Workload;
+  readonly workloadDegree: number;
   readonly systemization: Systemization;
 };
 
@@ -46,7 +39,7 @@ export type LaborSavingProcessAnswer = {
 export type IndirectTaskAnswer = {
   readonly indirectTaskId: string;
   readonly issue: Issue;
-  readonly workload: Workload;
+  readonly workloadDegree: number;
   readonly systemization: Systemization;
 };
 

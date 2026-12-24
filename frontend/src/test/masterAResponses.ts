@@ -123,8 +123,8 @@ export const shippingWithoutIssueResponse: DiagnoseResponse = {
   laborSavingResults: [
     {
       processId: SHIPPING_PROCESS_ID,
-      fullTimeEquivalent: null,
-      notIntroducedFullTimeEquivalent: null,
+      workloadDegree: 0,
+      issueDegree: 0,
       systemization: { score: 0, systemPercent: 0, usesDataAnalysis: false, usesDataLinkage: false },
       isProposalTarget: false,
     },

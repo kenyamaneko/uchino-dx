@@ -1,5 +1,6 @@
 import type { IndirectTaskItem } from "@uchino-dx/api-contract";
 import { getTaskAnswer, type InputDraft, type TaskAnswerDraft } from "../../domain/draft";
+import { AnswerSection } from "./AnswerSection";
 import { ChoiceCheckbox } from "./ChoiceCheckbox";
 import { TaskAnswerFields } from "./TaskAnswerFields";
 
@@ -7,11 +8,12 @@ import { TaskAnswerFields } from "./TaskAnswerFields";
 export function IndirectDepartmentStep(props: {
   readonly draft: InputDraft;
   readonly tasks: readonly IndirectTaskItem[];
+  readonly selected: readonly IndirectTaskItem[];
+  readonly unanswered: ReadonlySet<string>;
   readonly onToggleTask: (taskId: string, isChecked: boolean) => void;
   readonly onChangeAnswer: (taskId: string, update: (answer: TaskAnswerDraft) => TaskAnswerDraft) => void;
 }) {
   const { draft } = props;
-  const selected = props.tasks.filter((task) => draft.selectedIndirectTaskIds.includes(task.id));
   return (
     <>
       <div className="choice-grid">
@@ -25,17 +27,16 @@ export function IndirectDepartmentStep(props: {
         ))}
       </div>
       <div className="task-list">
-        {selected.map((task) => (
-          <section key={task.id} className="task-card" aria-label={`${task.name}の回答`}>
-            <h3>{task.name}</h3>
-            <p className="description">{`${task.category}／確認する内容：${task.checkContent}`}</p>
+        {props.selected.map((task) => (
+          <AnswerSection key={task.id} task={task} answered={!props.unanswered.has(task.id)}>
+            <p className="description">該当する業務：{task.checkContent}など</p>
             <TaskAnswerFields
               idPrefix={`indirect-${task.id}`}
               name={task.name}
               answer={getTaskAnswer(draft.indirectTaskAnswers, task.id)}
               onChange={(update) => props.onChangeAnswer(task.id, update)}
             />
-          </section>
+          </AnswerSection>
         ))}
       </div>
     </>

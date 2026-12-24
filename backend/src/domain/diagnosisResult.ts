@@ -1,7 +1,8 @@
 import type { Proposal, UtilizationIdea } from "./investmentProposal";
 import type { NoProposalReason } from "./investmentSelection";
+import type { IssueDegree } from "./issueDegree";
 
-/** システム化状況の点数（0から30）と、システム化状況の項目。 */
+/** システム化状況の点数（0から100）と、システム化状況の項目。 */
 export type SystemizationResult = {
   readonly score: number;
   readonly systemPercent: number;
@@ -17,10 +18,10 @@ export type ValueCreationProcessResult = {
   readonly isProposalTarget: boolean;
 };
 
-/** 省力化の業務の結果。算定できない専任換算人数は undefined。 */
+/** 省力化の業務の結果。 */
 export type LaborSavingResult = {
-  readonly fullTimeEquivalent: number | undefined;
-  readonly notIntroducedFullTimeEquivalent: number | undefined;
+  readonly workloadDegree: number;
+  readonly issueDegree: IssueDegree;
   readonly systemization: SystemizationResult;
   readonly isProposalTarget: boolean;
 };
