@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 export const backendDirectory = join(import.meta.dirname, "..", "..");
@@ -75,9 +75,27 @@ export function findNonInsertStatements(sqlText: string): string[] {
     .map((statement) => statement.slice(0, NON_INSERT_PREVIEW_LENGTH));
 }
 
-/** 診断マスターの INSERT 文を、データベースに実行する。INSERT 文でない文があるときはエラーにする。 */
-export function loadMasterSeed(database: DatabaseSync): void {
-  const sqlText = readFileSync(join(backendDirectory, "seed", "masters.sql"), "utf8");
+/** 投入とバリデーションのコマンドで、診断マスターのファイルの場所を指定するオプションの名前。 */
+export const MASTER_SEED_FILE_OPTION = "master-seed-file";
+
+function readMasterSeedFile(seedFilePath: string | undefined): string {
+  if (seedFilePath === undefined || seedFilePath === "") {
+    throw new Error(`--${MASTER_SEED_FILE_OPTION} に診断マスターのファイルの場所を指定する`);
+  }
+  // npm は --prefix で指定したフォルダに移ってコマンドを実行するため、相対パスは、npm を実行したフォルダを基準にする。
+  const absolutePath = resolve(process.env.INIT_CWD ?? process.cwd(), seedFilePath);
+  try {
+    return readFileSync(absolutePath, "utf8");
+  } catch (error) {
+    throw new Error(`--${MASTER_SEED_FILE_OPTION} に指定した診断マスターのファイルを読めない: ${absolutePath}`, {
+      cause: error,
+    });
+  }
+}
+
+/** 指定した場所の診断マスターの INSERT 文を、データベースに実行する。場所の指定が無い、ファイルを読めない、INSERT 文でない文があるときはエラーにする。 */
+export function loadMasterSeed(database: DatabaseSync, seedFilePath: string | undefined): void {
+  const sqlText = readMasterSeedFile(seedFilePath);
   const nonInsertStatements = findNonInsertStatements(sqlText);
   if (nonInsertStatements.length > 0) {
     throw new Error(`診断マスターに INSERT 文でない文がある: ${nonInsertStatements.join(" | ")}`);

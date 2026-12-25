@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
-import { createMasterDatabase, loadMasterSeed } from "./masterSeed/database";
+import { createMasterDatabase, loadMasterSeed, MASTER_SEED_FILE_OPTION } from "./masterSeed/database";
 import {
   buildInsertSql,
   createMasterDatabaseWithRows,
@@ -18,18 +18,22 @@ import {
 import { validateMasterSeed } from "./masterSeed/validation";
 import { executeSqlFile, readMasterRows, TARGET_NAMES, type TargetName } from "./masterSeed/wranglerD1";
 
-type Options = { target: TargetName; isApply: boolean };
+type Options = { target: TargetName; isApply: boolean; seedFilePath: string | undefined };
 
 function parseOptions(): Options {
   const { values } = parseArgs({
-    options: { target: { type: "string" }, apply: { type: "boolean", default: false } },
+    options: {
+      target: { type: "string" },
+      apply: { type: "boolean", default: false },
+      [MASTER_SEED_FILE_OPTION]: { type: "string" },
+    },
     strict: true,
   });
   const target = TARGET_NAMES.find((name) => name === values.target);
   if (target === undefined) {
     throw new Error(`--target に ${TARGET_NAMES.join("・")} のどれかを指定する: ${values.target}`);
   }
-  return { target, isApply: values.apply === true };
+  return { target, isApply: values.apply === true, seedFilePath: values[MASTER_SEED_FILE_OPTION] };
 }
 
 function validateRows(schemas: TableSchema[], rowsByTable: MasterRowsByTable): string[] {
@@ -90,7 +94,7 @@ function insertRows(options: Options, schemas: TableSchema[], rowsToInsert: Mast
 function insertMissingMasterSeed(): void {
   const options = parseOptions();
   const seedDatabase = createMasterDatabase();
-  loadMasterSeed(seedDatabase);
+  loadMasterSeed(seedDatabase, options.seedFilePath);
   const schemas = readTableSchemas(seedDatabase);
   const seedRows: MasterRowsByTable = Object.fromEntries(
     schemas.map((schema) => [schema.table, readTableRows(seedDatabase, schema.table)]),

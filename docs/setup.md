@@ -11,6 +11,7 @@ Terraform の状態ファイルを置く R2 のバケットを、開発環境と
 - `npm ci --prefix backend` を実行済みであること
 - GitHub のリポジトリ。環境 (Environments) を設定できること
 - Claude API の管理画面で発行した、開発環境用と本番環境用の Claude API のキー
+- 診断マスターのファイル (登録する行を並べた INSERT 文の SQL)。このリポジトリには含まれない
 
 ## 注意書き
 
@@ -162,6 +163,12 @@ Terraform の状態ファイルを置く R2 のバケットを、開発環境と
 
 以下は開発環境の場合。本番環境は `dev` を `prod` に読み替える。D1 の ID を書き終えていること。前の節の手順 13 で、環境変数 `CLOUDFLARE_API_TOKEN` を設定済みであること。
 
+`{{診断マスターのファイルの場所}}` は、診断マスターのファイルの絶対パスか、リポジトリのルートからの相対パスに置き換える。診断マスターのファイルだけを確かめるときは、次のコマンドを実行する。成功すると「診断マスターのバリデーションに成功しました」と表示される。
+
+```sh
+npm run seed:validate --prefix backend -- --master-seed-file "{{診断マスターのファイルの場所}}"
+```
+
 1. 環境変数に、アカウントの ID を設定する。`{{アカウント ID}}` は、前の節の手順 14 と同じアカウントの ID に置き換える。
 
    ```sh
@@ -183,7 +190,7 @@ Terraform の状態ファイルを置く R2 のバケットを、開発環境と
 5. D1 に投入する診断マスターの差分を確認する。
 
    ```sh
-   make check-master-seed ENVIRONMENT=dev
+   make check-master-seed ENVIRONMENT=dev MASTER_SEED_FILE="{{診断マスターのファイルの場所}}"
    ```
 
    - 想定結果: 「診断マスターの差分を確認しました。書き込んでいません」と、テーブルごとの件数が表示され、最後に「追加後の診断マスターは、バリデーションに通ります」と表示される
@@ -193,7 +200,7 @@ Terraform の状態ファイルを置く R2 のバケットを、開発環境と
 7. 診断マスターの差分を D1 に投入する。
 
    ```sh
-   make apply-master-seed ENVIRONMENT=dev
+   make apply-master-seed ENVIRONMENT=dev MASTER_SEED_FILE="{{診断マスターのファイルの場所}}"
    ```
 
    - 想定結果: 「続けるには dev と入力する」と表示される

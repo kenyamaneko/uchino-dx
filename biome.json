@@ -13,7 +13,6 @@
       "!frontend/package-lock.json",
       "!frontend/.playwright-browsers",
       "!backend/migrations",
-      "!backend/seed",
       "!docs",
       "!rules",
       "!**/*.md"

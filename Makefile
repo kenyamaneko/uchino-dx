@@ -58,14 +58,19 @@ require_environment = $(if $(filter dev prod,$(ENVIRONMENT)),,$(error ENVIRONMEN
 # 確認の入力を求め、入力が違えば中止する。引数 1: 確認の文。引数 2: 入力させる語。
 confirm = @printf '%s\n続けるには %s と入力する: ' '$(1)' '$(2)' && read answer && [ "$$answer" = '$(2)' ] || { echo '中止した'; exit 1; }
 
+# 診断マスターのファイルの場所の変数 MASTER_SEED_FILE が空ならエラーにする。引数 1: ターゲットの名前。
+require_master_seed_file = $(if $(MASTER_SEED_FILE),,$(error MASTER_SEED_FILE に診断マスターのファイルの場所を指定する (例: make $(1) ENVIRONMENT=dev MASTER_SEED_FILE=診断マスターのファイルの場所)))
+
 check-master-seed:
 	$(call require_environment,check-master-seed)
-	npm run seed:insert-missing --prefix backend -- --target $(ENVIRONMENT)
+	$(call require_master_seed_file,check-master-seed)
+	npm run seed:insert-missing --prefix backend -- --target $(ENVIRONMENT) --master-seed-file "$(MASTER_SEED_FILE)"
 
 apply-master-seed:
 	$(call require_environment,apply-master-seed)
+	$(call require_master_seed_file,apply-master-seed)
 	$(call confirm,$(ENVIRONMENT) の D1 に診断マスターの差分を投入する。取り消せない,$(ENVIRONMENT))
-	npm run seed:insert-missing --prefix backend -- --target $(ENVIRONMENT) --apply
+	npm run seed:insert-missing --prefix backend -- --target $(ENVIRONMENT) --master-seed-file "$(MASTER_SEED_FILE)" --apply
 
 check-d1-master-count:
 	$(call require_environment,check-d1-master-count)
