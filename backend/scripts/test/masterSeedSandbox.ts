@@ -31,6 +31,7 @@ export type CommandResult = {
 export class MasterSeedSandbox {
   private readonly directory = mkdtempSync(join(tmpdir(), "uchino-dx-seed-"));
   private readonly backendDirectory = join(this.directory, "backend");
+  private readonly masterSeedPath = join(this.directory, "testMaster.sql");
   private readonly environment = {
     ...process.env,
     CI: "true",
@@ -40,7 +41,7 @@ export class MasterSeedSandbox {
 
   /** backend を一時フォルダに複製し、行の無い投入先を作る。 */
   prepare(): void {
-    mkdirSync(join(this.backendDirectory, "seed"), { recursive: true });
+    mkdirSync(this.backendDirectory);
     for (const entry of COPIED_ENTRIES) {
       cpSync(join(SOURCE_BACKEND_DIRECTORY, entry), join(this.backendDirectory, entry), { recursive: true });
     }
@@ -50,7 +51,7 @@ export class MasterSeedSandbox {
 
   /** 診断マスターのファイルを書き換える。 */
   writeMasterSeed(sql: string): void {
-    writeFileSync(join(this.backendDirectory, "seed", "masters.sql"), sql);
+    writeFileSync(this.masterSeedPath, sql);
   }
 
   /** 前提を作るため、指定の内容の診断マスターを投入する。投入に失敗したらエラーにする。 */
@@ -89,7 +90,18 @@ export class MasterSeedSandbox {
   }
 
   private buildInsertMissingArguments(flags: readonly "--apply"[]): string[] {
-    return ["run", "seed:insert-missing", "--prefix", this.backendDirectory, "--", "--target", "local", ...flags];
+    return [
+      "run",
+      "seed:insert-missing",
+      "--prefix",
+      this.backendDirectory,
+      "--",
+      "--target",
+      "local",
+      "--master-seed-file",
+      this.masterSeedPath,
+      ...flags,
+    ];
   }
 
   private buildExecOptions() {
