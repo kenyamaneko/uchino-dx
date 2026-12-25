@@ -53,7 +53,9 @@ test.describe("[シナリオテスト]実際の AI で診断を受ける", () =>
         await overview.getByRole("textbox", { name: "1つ目（必須）" }).fill("用途に合わせた寸法と性能");
         await overview.getByRole("button", { name: "次へ →", exact: true }).click();
 
-        await expect(division.getByText(/^建築用途に合う厚さ、寸法、製品の性能を決める.+/)).toBeVisible({
+        await expect(
+          division.getByRole("group", { name: /^建築用途に合う厚さ、寸法、製品の性能を決める.+/ }),
+        ).toBeVisible({
           timeout: AI_ANSWER_TIMEOUT_MS,
         });
       });
