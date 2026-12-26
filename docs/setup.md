@@ -2,7 +2,7 @@
 
 Terraform の状態ファイルを置く R2 のバケットを、開発環境と本番環境の分、2つ作る。次に、Terraform で D1 と AI Gateway を作り、D1 にマイグレーションを適用して、診断マスターを入れる。次に、デプロイ用の API トークンと Worker のシークレットを登録し、GitHub Pages を有効にして、開発環境に最初にデプロイする。次に、デプロイ後のシナリオテストが使う変数を、GitHub の環境 dev に登録する。最後に、本番環境に最初にデプロイする。このほかに、AI Gateway のトークンを期限の前に発行し直す手順と、本番環境の D1 を過去の時点に戻す手順と、その復元を取り消す手順を載せる。
 
-共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。keyandnotes-runbooks は非公開のリポジトリで、読むには閲覧の権限が要る。手順書の `{{...}}` に入れる値は、[手順書に入れる値](ops/app-values.md)にある。
+共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。手順書の `{{...}}` に入れる値は、[手順書に入れる値](ops/app-values.md)にある。
 
 ## 前提条件
 
