@@ -13,7 +13,8 @@
 | バリデーション | Zod |
 | データベース | Cloudflare D1, Drizzle ORM, Cloudflare Durable Objects |
 | AI | Claude API, Cloudflare AI Gateway |
-| インフラ | Cloudflare Workers, Cloudflare, Terraform |
+| インフラ | Cloudflare Workers, Cloudflare |
+| IaC | Terraform |
 | CI/CD | GitHub Actions |
 | テスト | Vitest, Testing Library, MSW, Playwright |
 | 静的解析 | Biome |
